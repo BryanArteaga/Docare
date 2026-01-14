@@ -1,0 +1,34 @@
+# Frontend
+Docare-frontend/node_modules/
+Docare-frontend/npm-debug.log*
+Docare-frontend/*.jks
+Docare-frontend/*.p8
+Docare-frontend/*.p12
+Docare-frontend/*.key
+Docare-frontend/*.mobileprovision
+Docare-frontend/*.orig.*
+Docare-frontend/web-build/
+Docare-frontend/.expo/
+
+# Backend
+Doccare-backend/vendor/
+Doccare-backend/.env
+Doccare-backend/.env.local
+Doccare-backend/.env.*.local
+Doccare-backend/storage/logs/
+Doccare-backend/storage/framework/cache/
+Doccare-backend/storage/framework/sessions/
+Doccare-backend/storage/framework/views/
+Doccare-backend/bootstrap/cache/
+Doccare-backend/node_modules/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# OS
+Thumbs.db
