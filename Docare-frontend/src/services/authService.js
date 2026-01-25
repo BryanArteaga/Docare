@@ -149,22 +149,31 @@ const authService = {
   },
 
   /**
-   * Actualizar enfermedad seleccionada
+   * Actualizar enfermedad seleccionada (DEPRECATED - usarenfermedad si es solo 1)
    */
   async updateEnfermedad(enfermedad_seleccionada) {
+    return this.updateEnfermedades([enfermedad_seleccionada]);
+  },
+
+  /**
+   * Actualizar múltiples enfermedades seleccionadas
+   */
+  async updateEnfermedades(enfermedades = []) {
     try {
       const response = await apiCall('/user', {
         method: 'PUT',
         body: JSON.stringify({
-          enfermedad_seleccionada,
+          enfermedades_seleccionadas: enfermedades,
         }),
       });
 
       // Actualizar datos locales
       if (response.user) {
         await AsyncStorage.setItem('datosPaciente', JSON.stringify(response.user));
-        // También guardar la enfermedad seleccionada
-        await AsyncStorage.setItem('enfermedadSeleccionada', enfermedad_seleccionada);
+        // Guardar las enfermedades seleccionadas
+        await AsyncStorage.setItem('enfermedadesSeleccionadas', JSON.stringify(enfermedades));
+        // Mantener compatibilidad: guardar la primera como seleccionada actual
+        await AsyncStorage.setItem('enfermedadSeleccionada', enfermedades[0] || '');
       }
 
       return response;

@@ -8,12 +8,15 @@ import {
   ImageBackground,
   Image
 } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { EJERCICIOS, ENFERMEDADES } from '../data/enfermedades';
+import { EJERCICIOS, ENFERMEDADES } from '../data/enfermedades_nueva';
+import { diseaseService } from '../services/diseaseService';
 
 export default function PantallaEjercicios({ navigation }) {
   const [ejercicios, setEjercicios] = useState([]);
   const [enfermedadActual, setEnfermedadActual] = useState(null);
+  const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
     cargarEjercicios();
@@ -23,16 +26,33 @@ export default function PantallaEjercicios({ navigation }) {
     try {
       const enfermedad = await AsyncStorage.getItem('enfermedadSeleccionada');
       if (enfermedad) {
-        const key = enfermedad.toUpperCase();
-        setEnfermedadActual(ENFERMEDADES[key]);
-        setEjercicios(EJERCICIOS[key] || []);
+        // Intentar cargar desde BD
+        try {
+          const diseaseData = await diseaseService.getDiseaseBySlug(enfermedad);
+          const ejerciciosFromBD = diseaseData.exercises.map(e => ({
+            nombre: e.name,
+            duracion: e.duration,
+            intensidad: e.intensity,
+            repeticiones: e.frequency,
+            descripcion: e.description,
+          }));
+          setEnfermedadActual(diseaseData);
+          setEjercicios(ejerciciosFromBD);
+        } catch (error) {
+          console.warn('No se pudo cargar de BD, usando fallback:', error);
+          const key = enfermedad.toUpperCase();
+          setEnfermedadActual(ENFERMEDADES[key]);
+          setEjercicios(EJERCICIOS[key] || []);
+        }
       }
     } catch (error) {
       console.error('Error:', error);
+    } finally {
+      setCargando(false);
     }
   };
 
-  if (!enfermedadActual) {
+  if (!enfermedadActual || cargando) {
     return (
       <View style={estilos.cargando}>
         <Text style={{ color: 'white' }}>Cargando...</Text>
@@ -50,10 +70,10 @@ export default function PantallaEjercicios({ navigation }) {
         <View style={estilos.cardHeader}>
           <View style={estilos.headerFila}>
             <TouchableOpacity onPress={() => navigation.goBack()}>
-              <Text style={[estilos.flecha, { color: enfermedadActual.color }]}>←</Text>
+              <MaterialCommunityIcons name="chevron-left" size={28} color="#2563EB" />
             </TouchableOpacity>
 
-            <Text style={[estilos.headerTitulo, { color: enfermedadActual.color }]}>
+            <Text style={[estilos.headerTitulo, { color: '#2563EB' }]}>
               Ejercicios recomendados
             </Text>
 

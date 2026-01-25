@@ -42,7 +42,7 @@ export default function PantallaWelcome({ navigation }) {
           <TouchableOpacity
             style={estilos.botonPrimario}
             activeOpacity={0.85}
-            onPress={() => navigation.navigate('RegistroEmail')}
+            onPress={() => navigation.navigate('RegistroInicial')}
           >
             <Text style={estilos.textoBoton}>Registrarse</Text>
           </TouchableOpacity>

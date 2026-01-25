@@ -144,7 +144,7 @@ export default function PantallaLogin({ navigation }) {
           {/* Link a Registro */}
           <View style={estilos.pieCard}>
             <Text style={estilos.textoNormal}>¿No tienes cuenta? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate('RegistroEmail')}>
+            <TouchableOpacity onPress={() => navigation.navigate('RegistroInicial')}>
               <Text style={estilos.enlace}>Regístrate</Text>
             </TouchableOpacity>
           </View>

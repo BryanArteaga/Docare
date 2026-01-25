@@ -11,6 +11,7 @@ import {
   Alert,
   ImageBackground,
 } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import * as Notifications from "expo-notifications";
@@ -31,6 +32,7 @@ export default function PantallaPerfil({ navigation }) {
   const [modalSeleccionFoto, setModalSeleccionFoto] = useState(false);
   const [mostrarFotoCompleta, setMostrarFotoCompleta] = useState(false);
   const [cargando, setCargando] = useState(true);
+  const [enfermedadesUsuario, setEnfermedadesUsuario] = useState([]);
   const notificationListener = useRef();
   const responseListener = useRef();
 
@@ -84,6 +86,17 @@ export default function PantallaPerfil({ navigation }) {
       const foto = await AsyncStorage.getItem(`fotoPerfil_${usuario.id}`);
       if (foto) setFotoPerfil(foto);
       else setFotoPerfil(null);
+      
+      // Cargar enfermedades del usuario
+      const enfsJson = await AsyncStorage.getItem('enfermedadesSeleccionadas');
+      if (enfsJson) {
+        try {
+          const enfs = JSON.parse(enfsJson);
+          setEnfermedadesUsuario(enfs);
+        } catch (e) {
+          console.warn('Error parseando enfermedades:', e);
+        }
+      }
     } catch (error) {
       console.log("Error al cargar datos:", error);
       Alert.alert("Error", "No se pudieron cargar los datos del perfil");
@@ -249,11 +262,15 @@ export default function PantallaPerfil({ navigation }) {
 
         <View style={estilos.header}>
           <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Text style={estilos.flecha}>←</Text>
+            <MaterialCommunityIcons name="chevron-left" size={28} color="#2563EB" />
           </TouchableOpacity>
 
           <TouchableOpacity onPress={() => setModoEditar(!modoEditar)}>
-            <Text style={estilos.editar}>{modoEditar ? "✔" : "✎"}</Text>
+            <MaterialCommunityIcons 
+              name={modoEditar ? "check" : "pencil"} 
+              size={24} 
+              color="#2563EB" 
+            />
           </TouchableOpacity>
         </View>
 
@@ -344,6 +361,18 @@ export default function PantallaPerfil({ navigation }) {
             <Text style={estilos.botonProbarTexto}>Probar notificación</Text>
           </TouchableOpacity>
 
+          <TouchableOpacity 
+            style={estilos.botonGestionarEnfermedades}
+            onPress={() => navigation.navigate('SeleccionEnfermedad', {
+              esAnadir: true,
+              enfermedadesActuales: enfermedadesUsuario
+            })}
+          >
+            <Text style={estilos.botonGestionarEnfermedadesTexto}>
+              ➕ Gestionar Enfermedades ({enfermedadesUsuario.length})
+            </Text>
+          </TouchableOpacity>
+
           <TouchableOpacity style={estilos.botonCerrarSesion} onPress={cerrarSesion}>
             <Text style={estilos.botonCerrarSesionTexto}>Cerrar sesión</Text>
           </TouchableOpacity>
@@ -425,7 +454,7 @@ const estilos = StyleSheet.create({
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginTop: 15,
+    marginTop: 40,
     marginBottom: 20,
   },
   flecha: {
@@ -611,6 +640,21 @@ const estilos = StyleSheet.create({
     color: "#FFFFFF",
   },
 
+  botonGestionarEnfermedades: {
+    backgroundColor: "#8B5CF6",
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 12,
+  },
+
+  botonGestionarEnfermedadesTexto: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+
   modalCerrar: {
     position: "absolute",
     top: 40,
@@ -626,7 +670,7 @@ const estilos = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 12,
     marginTop: 10,
-    marginBottom: 25,
+    marginBottom: 15,
   },
   botonProbarTexto: {
     color: "#fff",

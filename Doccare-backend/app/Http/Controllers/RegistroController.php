@@ -19,20 +19,16 @@ class RegistroController extends Controller
                 'fecha' => 'required|string',
             ]);
 
-            // Convertir fecha ISO a datetime
-            $fecha = \DateTime::createFromFormat('Y-m-d\TH:i:s.u\Z', $validated['fecha']);
-            if (!$fecha) {
-                // Si falla el formato con microsegundos, intentar sin ellos
-                $fecha = \DateTime::createFromFormat('Y-m-d\TH:i:s\Z', $validated['fecha']);
-            }
-            if (!$fecha) {
-                // Si aún falla, usar la fecha como string y dejar que se convierta
-                $fecha = $validated['fecha'];
-            } else {
+            // Convertir fecha ISO a UTC DateTime
+            try {
+                $fecha = new \DateTime($validated['fecha'], new \DateTimeZone('UTC'));
                 $fecha = $fecha->format('Y-m-d H:i:s');
+            } catch (\Exception $e) {
+                // Si falla, usar la fecha/hora actual del servidor
+                $fecha = now()->toDateTimeString();
             }
 
-            // Guardar el registro en la base de datos
+            // Guardar el registro en la base de datos con fecha en UTC
             $registro = DB::table('registros')->insert([
                 'user_id' => auth()->id(),
                 'enfermedad' => $validated['enfermedad'],

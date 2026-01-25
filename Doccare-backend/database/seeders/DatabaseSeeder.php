@@ -18,8 +18,12 @@ class DatabaseSeeder extends Seeder
         // User::factory(10)->create();
 
         User::factory()->create([
-            'name' => 'Test User',
+            'nombre' => 'Test',
+            'apellido' => 'User',
             'email' => 'test@example.com',
         ]);
+
+        // Cargar seeders de enfermedades
+        $this->call(DiseaseSeeder::class);
     }
 }

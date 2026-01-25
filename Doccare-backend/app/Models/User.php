@@ -20,8 +20,12 @@ class User extends Authenticatable
         'peso',
         'altura',
         'sexo',
-        'enfermedad_seleccionada'
+        'enfermedades_seleccionadas'
     ];
     
     protected $hidden = ['password', 'remember_token'];
+    
+    protected $casts = [
+        'enfermedades_seleccionadas' => 'array',
+    ];
 }

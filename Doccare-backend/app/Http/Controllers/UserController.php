@@ -29,6 +29,9 @@ class UserController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
+        // Log para debug
+        \Log::info('Datos de registro recibidos:', $request->all());
+
         $user = User::create([
             'nombre' => $request->nombre,
             'apellido' => $request->apellido,
@@ -39,6 +42,8 @@ class UserController extends Controller
             'altura' => $request->altura,
             'sexo' => $request->sexo,
         ]);
+
+        \Log::info('Usuario creado:', ['id' => $user->id, 'email' => $user->email]);
 
         $token = $user->createToken('doccare')->plainTextToken;
 
@@ -69,7 +74,8 @@ class UserController extends Controller
             'peso' => 'sometimes|numeric',
             'altura' => 'sometimes|numeric',
             'sexo' => 'sometimes|string|in:Hombre,Mujer',
-            'enfermedad_seleccionada' => 'sometimes|string',
+            'enfermedades_seleccionadas' => 'sometimes|array',
+            'enfermedades_seleccionadas.*' => 'string',
         ]);
 
         if ($validator->fails()) {
@@ -77,15 +83,22 @@ class UserController extends Controller
         }
 
         $user = $request->user();
-        $user->update($request->only([
+        
+        $data = $request->only([
             'nombre',
             'apellido',
             'email',
             'peso',
             'altura',
             'sexo',
-            'enfermedad_seleccionada'
-        ]));
+        ]);
+        
+        // Actualizar enfermedades si se proporcionan
+        if ($request->has('enfermedades_seleccionadas')) {
+            $data['enfermedades_seleccionadas'] = $request->enfermedades_seleccionadas;
+        }
+        
+        $user->update($data);
 
         return response()->json([
             'message' => 'Usuario actualizado exitosamente',
@@ -107,11 +120,21 @@ class UserController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
+        \Log::info('Intento de login:', ['email' => $request->email]);
+
         $user = User::where('email', $request->email)->first();
 
-        if (!$user || !Hash::check($request->password, $user->password)) {
+        if (!$user) {
+            \Log::warning('Usuario no encontrado:', ['email' => $request->email]);
             return response()->json(['message' => 'Credenciales incorrectas'], 401);
         }
+
+        if (!Hash::check($request->password, $user->password)) {
+            \Log::warning('Contraseña incorrecta:', ['email' => $request->email]);
+            return response()->json(['message' => 'Credenciales incorrectas'], 401);
+        }
+
+        \Log::info('Login exitoso:', ['email' => $user->email, 'id' => $user->id]);
 
         $token = $user->createToken('doccare')->plainTextToken;
 

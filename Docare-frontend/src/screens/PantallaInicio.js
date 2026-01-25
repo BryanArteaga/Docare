@@ -6,16 +6,20 @@ import {
   ScrollView,
   StyleSheet,
   ImageBackground,
-  Image
+  Image,
+  Pressable
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ENFERMEDADES } from '../data/enfermedades';
+import { diseaseService } from '../services/diseaseService';
+import { ENFERMEDADES } from '../data/enfermedades_nueva';
+import { obtenerColorEnfermedad } from '../data/coloresEnfermedades';
 
 export default function PantallaInicio({ navigation }) {
   const insets = useSafeAreaInsets();
   const [datosPaciente, setDatosPaciente] = useState(null);
   const [enfermedadActual, setEnfermedadActual] = useState(null);
+  const [enfermedadesUsuario, setEnfermedadesUsuario] = useState([]);
   const [historialRegistros, setHistorialRegistros] = useState([]);
   const [fotoPerfil, setFotoPerfil] = useState(null);
 
@@ -33,11 +37,13 @@ export default function PantallaInicio({ navigation }) {
 
 
   const [registroSeleccionado, setRegistroSeleccionado] = useState(null);
+  const [estadoRegistroSeleccionado, setEstadoRegistroSeleccionado] = useState(null);
 
 
   const cargarDatos = async () => {
     try {
       const paciente = await AsyncStorage.getItem('datosPaciente');
+      const enfsJson = await AsyncStorage.getItem('enfermedadesSeleccionadas');
       const enfermedad = await AsyncStorage.getItem('enfermedadSeleccionada');
       
       let usuario = null;
@@ -58,39 +64,266 @@ export default function PantallaInicio({ navigation }) {
         if (historial) setHistorialRegistros(JSON.parse(historial));
       }
       
-      if (enfermedad) setEnfermedadActual(ENFERMEDADES[enfermedad.toUpperCase()]);
+      // Cargar enfermedades seleccionadas del usuario
+      let enfsUsuario = [];
+      if (enfsJson) {
+        try {
+          enfsUsuario = JSON.parse(enfsJson);
+          setEnfermedadesUsuario(enfsUsuario);
+        } catch (e) {
+          console.warn('Error parseando enfermedades:', e);
+        }
+      }
+      
+      // Cargar enfermedad actual (primera o la especificada)
+      const enfActual = enfermedad || (enfsUsuario.length > 0 ? enfsUsuario[0] : null);
+      if (enfActual) {
+        try {
+          const enfData = await diseaseService.getDiseaseBySlug(enfActual);
+          const enfFormateada = await diseaseService.convertDiseaseToEnfermedadFormat(enfData);
+          setEnfermedadActual(enfFormateada);
+        } catch (error) {
+          console.warn('No se pudo cargar enfermedad de BD:', error);
+        }
+      }
     } catch (error) {
       console.error('Error al cargar datos:', error);
     }
   };
 
-  if (!datosPaciente) {
+  // Función para obtener la etiqueta y unidad de un campo
+  const obtenerDatosCampo = (fieldId) => {
+    if (!enfermedadActual) return { etiqueta: fieldId, unidad: '' };
+    
+    // Buscar en campos principales
+    const campo = enfermedadActual.campos?.find(c => c.id === fieldId);
+    if (campo) {
+      return { etiqueta: campo.etiqueta, unidad: campo.unidad || '' };
+    }
+
+    // Buscar en campos internos (como presión sistólica/diastólica)
+    for (const campoPrincipal of (enfermedadActual.campos || [])) {
+      if (campoPrincipal.campos_internos) {
+        const subCampo = campoPrincipal.campos_internos.find(c => c.id === fieldId);
+        if (subCampo) {
+          return { etiqueta: subCampo.etiqueta, unidad: subCampo.unidad || '' };
+        }
+      }
+    }
+
+    // Fallback: buscar en enfermedades_nueva.js local
+    const enfLocal = ENFERMEDADES[enfermedadActual.id?.toUpperCase()];
+    if (enfLocal && enfLocal.campos) {
+      const campoLocal = enfLocal.campos.find(c => c.id === fieldId);
+      if (campoLocal) {
+        return { etiqueta: campoLocal.etiqueta, unidad: campoLocal.unidad || '' };
+      }
+    }
+
+    return { etiqueta: fieldId, unidad: '' };
+  };
+
+  // Función para evaluar el estado de salud de un registro
+  const evaluarEstadoRegistro = (registro, enfermedadRegistro = null) => {
+    // Si no se especifica enfermedad, usar la actual
+    const enfermedad = enfermedadRegistro || enfermedadActual;
+    
+    if (!enfermedad || !enfermedad.umbrales) {
+      return { estado: 'bien', color: '#10B981', mensaje: 'Estado Normal', detalles: [] };
+    }
+
+    const valores = registro.valores;
+    let puntuacion = 0;
+    let detalles = [];
+
+    // COLESTEROL
+    if (enfermedad.id === 'colesterol') {
+      const colesterol = parseFloat(valores.colesterolTotal) || 0;
+      const ldl = parseFloat(valores.ldl) || 0;
+      const hdl = parseFloat(valores.hdl) || 0;
+      
+      // Colesterol total
+      let estadoColesterol = '';
+      if (colesterol <= 200) {
+        puntuacion = 0;
+        estadoColesterol = 'Normal';
+      } else if (colesterol <= 240) {
+        puntuacion = 1;
+        estadoColesterol = 'Elevado';
+      } else {
+        puntuacion = 2;
+        estadoColesterol = 'Muy elevado';
+      }
+      detalles.push({ nombre: 'Colesterol Total', valor: colesterol, unidad: 'mg/dL', estado: estadoColesterol });
+      
+      if (ldl > 0) {
+        let estadoLDL = '';
+        if (ldl > 160) {
+          puntuacion = Math.max(puntuacion, 2);
+          estadoLDL = 'Muy elevado';
+        } else if (ldl > 130) {
+          puntuacion = Math.max(puntuacion, 1);
+          estadoLDL = 'Elevado';
+        } else {
+          estadoLDL = 'Normal';
+        }
+        detalles.push({ nombre: 'LDL (colesterol "malo")', valor: ldl, unidad: 'mg/dL', estado: estadoLDL });
+      }
+      
+      if (hdl > 0) {
+        let estadoHDL = '';
+        if (hdl < 40) {
+          puntuacion = Math.max(puntuacion, 1);
+          estadoHDL = 'Bajo (malo)';
+        } else if (hdl >= 60) {
+          estadoHDL = 'Óptimo (bueno)';
+        } else {
+          estadoHDL = 'Normal';
+        }
+        detalles.push({ nombre: 'HDL (colesterol "bueno")', valor: hdl, unidad: 'mg/dL', estado: estadoHDL });
+      }
+    }
+    
+    // HIPERTENSIÓN
+    else if (enfermedad.id === 'hipertension') {
+      const sistolica = parseFloat(valores.presionSistolica) || 0;
+      const diastolica = parseFloat(valores.presionDiastolica) || 0;
+      const pulso = parseFloat(valores.pulso) || 0;
+      
+      let estadoSistolica = '';
+      if (sistolica <= 120) {
+        puntuacion = 0;
+        estadoSistolica = 'Normal';
+      } else if (sistolica <= 139) {
+        puntuacion = 1;
+        estadoSistolica = 'Elevada';
+      } else {
+        puntuacion = 2;
+        estadoSistolica = 'Alta';
+      }
+      detalles.push({ nombre: 'Presión Sistólica', valor: sistolica, unidad: 'mmHg', estado: estadoSistolica });
+      
+      if (diastolica > 0) {
+        let estadoDiastolica = '';
+        if (diastolica <= 80) {
+          estadoDiastolica = 'Normal';
+        } else if (diastolica <= 90) {
+          puntuacion = Math.max(puntuacion, 1);
+          estadoDiastolica = 'Elevada';
+        } else {
+          puntuacion = Math.max(puntuacion, 2);
+          estadoDiastolica = 'Alta';
+        }
+        detalles.push({ nombre: 'Presión Diastólica', valor: diastolica, unidad: 'mmHg', estado: estadoDiastolica });
+      }
+      
+      if (pulso > 0) {
+        let estadoPulso = '';
+        if (pulso < 60 || pulso > 100) {
+          puntuacion = Math.max(puntuacion, 1);
+          estadoPulso = pulso < 60 ? 'Bajo' : 'Elevado';
+        } else {
+          estadoPulso = 'Normal';
+        }
+        detalles.push({ nombre: 'Pulso', valor: pulso, unidad: 'lpm', estado: estadoPulso });
+      }
+    }
+    
+    // DIABETES
+    else if (enfermedad.id === 'diabetes') {
+      const glucosa = parseFloat(valores.glucosa) || 0;
+      const pulso = parseFloat(valores.pulso) || 0;
+      
+      let estadoGlucosa = '';
+      if (glucosa <= 100) {
+        puntuacion = 0;
+        estadoGlucosa = 'Normal';
+      } else if (glucosa <= 126) {
+        puntuacion = 1;
+        estadoGlucosa = 'Prediabetes';
+      } else {
+        puntuacion = 2;
+        estadoGlucosa = 'Elevada (crítico)';
+      }
+      detalles.push({ nombre: 'Glucosa en Sangre', valor: glucosa, unidad: 'mg/dL', estado: estadoGlucosa });
+      
+      if (pulso > 0) {
+        let estadoPulso = '';
+        if (pulso > 100) {
+          puntuacion = Math.max(puntuacion, 1);
+          estadoPulso = 'Elevado';
+        } else {
+          estadoPulso = 'Normal';
+        }
+        detalles.push({ nombre: 'Pulso', valor: pulso, unidad: 'lpm', estado: estadoPulso });
+      }
+    }
+    
+    // SOBREPESO/OBESIDAD
+    else if (enfermedad.id === 'sobrepeso') {
+      const imc = parseFloat(valores.imc) || 0;
+      const calorias = parseFloat(valores.calorias) || 0;
+      const tiempoEjercicio = parseFloat(valores.tiempoEjercicio) || 0;
+      
+      let estadoIMC = '';
+      if (imc <= 18.5) {
+        estadoIMC = 'Bajo peso';
+      } else if (imc <= 24.9) {
+        puntuacion = 0;
+        estadoIMC = 'Normal';
+      } else if (imc <= 29.9) {
+        puntuacion = 1;
+        estadoIMC = 'Sobrepeso';
+      } else {
+        puntuacion = 2;
+        estadoIMC = 'Obesidad';
+      }
+      detalles.push({ nombre: 'Índice de Masa Corporal', valor: imc.toFixed(2), unidad: 'kg/m²', estado: estadoIMC });
+      
+      let estadoEjercicio = '';
+      if (tiempoEjercicio < 30) {
+        puntuacion = Math.max(puntuacion, 1);
+        estadoEjercicio = tiempoEjercicio === 0 ? 'Sin actividad' : 'Insuficiente (<30 min)';
+      } else {
+        estadoEjercicio = 'Adecuado (≥30 min)';
+      }
+      detalles.push({ nombre: 'Tiempo de Ejercicio', valor: tiempoEjercicio, unidad: 'min', estado: estadoEjercicio });
+      
+      let estadoCalorias = '';
+      if (calorias > 2500) {
+        puntuacion = Math.max(puntuacion, 1);
+        estadoCalorias = 'Alto';
+      } else if (calorias > 2000) {
+        estadoCalorias = 'Moderado';
+      } else {
+        estadoCalorias = 'Normal';
+      }
+      detalles.push({ nombre: 'Calorías Consumidas', valor: calorias, unidad: 'kcal', estado: estadoCalorias });
+    }
+
+    let estado, color, mensaje;
+    if (puntuacion === 0) {
+      estado = 'bien';
+      color = '#10B981';
+      mensaje = 'Estado Normal ✓';
+    } else if (puntuacion === 1) {
+      estado = 'advertencia';
+      color = '#F59E0B';
+      mensaje = 'Requiere Cuidados ⚠';
+    } else {
+      estado = 'peligro';
+      color = '#EF4444';
+      mensaje = 'Estado Crítico ⚠⚠';
+    }
+
+    return { estado, color, mensaje, detalles };
+  };
+
+  if (!datosPaciente || !enfermedadActual) {
     return (
       <View style={estilos.cargando}>
-        <Text style={{ color: '#FFF' }}>Cargando...</Text>
+        <Text style={{ color: '#FFF' }}>Cargando datos...</Text>
       </View>
-    );
-  }
-
-  // Si no hay enfermedad seleccionada, mostrar pantalla de selección
-  if (!enfermedadActual) {
-    return (
-      <ImageBackground
-        source={require('../../assets/images/background_2.png')}
-        style={estilos.fondo}
-        resizeMode="cover"
-      >
-        <View style={estilos.contenedorSeleccion}>
-          <Text style={estilos.textoSeleccion}>Bienvenido, {datosPaciente.nombre}</Text>
-          <Text style={estilos.subtextoSeleccion}>Selecciona tu condición para continuar</Text>
-          <TouchableOpacity 
-            style={estilos.botonSeleccionar}
-            onPress={() => navigation.navigate('SeleccionEnfermedad')}
-          >
-            <Text style={estilos.textoBotonSeleccionar}>Seleccionar Condición</Text>
-          </TouchableOpacity>
-        </View>
-      </ImageBackground>
     );
   }
 
@@ -108,7 +341,7 @@ export default function PantallaInicio({ navigation }) {
       >
 
 
-        <View style={[estilos.cardBienvenida, { borderLeftColor: enfermedadActual.color }]}>
+        <View style={[estilos.cardBienvenida, { borderLeftColor: obtenerColorEnfermedad(enfermedadActual.id).color }]}>
           <View style={estilos.encabezadoBienvenida}>
             <View style={estilos.saludoSection}>
               <Text style={estilos.textoBienvenida}>
@@ -134,32 +367,55 @@ export default function PantallaInicio({ navigation }) {
             </TouchableOpacity>
           </View>
 
-          <TouchableOpacity 
-            style={[estilos.botonCambiarEnfermedadMejorado, { backgroundColor: enfermedadActual.color }]}
-            onPress={() => navigation.navigate('SeleccionEnfermedad')}
-          >
-            <Text style={estilos.iconoCambiar}>{enfermedadActual.icono}</Text>
-            <View style={estilos.textoBotonCambiar}>
-              <Text style={estilos.textoPrincipalBoton}>Cambiar Condición</Text>
-              <Text style={estilos.textoSecundarioBoton}>Ver otras enfermedades</Text>
-            </View>
-            <Text style={estilos.flechaCambiar}>›</Text>
-          </TouchableOpacity>
+          {enfermedadesUsuario.length > 1 && (
+            <TouchableOpacity 
+              style={[estilos.botonCambiarEnfermedadMejorado, { backgroundColor: obtenerColorEnfermedad(enfermedadActual.id).color }]}
+              onPress={() => navigation.navigate('SeleccionEnfermedad', { 
+                esAnadir: false, 
+                enfermedadesActuales: enfermedadesUsuario 
+              })}
+            >
+              {enfermedadActual?.iconoImagen && (
+                <Image source={enfermedadActual.iconoImagen} style={estilos.iconoCambiar} />
+              )}
+              <View style={estilos.textoBotonCambiar}>
+                <Text style={[estilos.textoPrincipalBoton, { 
+                  color: (enfermedadActual.id === 'diabetes' || enfermedadActual.id === 'sobrepeso') ? '#333333' : '#FFFFFF' 
+                }]}>Cambiar Condición</Text>
+                <Text style={[estilos.textoSecundarioBoton, { 
+                  color: (enfermedadActual.id === 'diabetes' || enfermedadActual.id === 'sobrepeso') ? '#555555' : '#F0F0F0' 
+                }]}>Ver otras enfermedades ({enfermedadesUsuario.length})</Text>
+              </View>
+              <Text style={[estilos.flechaCambiar, { 
+                color: (enfermedadActual.id === 'diabetes' || enfermedadActual.id === 'sobrepeso') ? '#333333' : '#FFFFFF' 
+              }]}>›</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         <View style={estilos.barraSuperior}>
           <View style={estilos.seccionIzquierda}>
             <Text style={estilos.textoBarra}>
-              Hola, {datosPaciente.nombre}
+              Hola, {datosPaciente?.nombre}
             </Text>
-            <TouchableOpacity 
-              style={[estilos.botonCambiarEnfermedad, { borderColor: enfermedadActual.color }]}
-              onPress={() => navigation.navigate('SeleccionEnfermedad')}
-            >
-              <Text style={[estilos.textoBotoncito, { color: enfermedadActual.color }]}>
-                {enfermedadActual.icono} Cambiar
-              </Text>
-            </TouchableOpacity>
+            {enfermedadesUsuario.length > 1 && (
+              <TouchableOpacity 
+                style={[estilos.botonCambiarEnfermedad, { borderColor: obtenerColorEnfermedad(enfermedadActual.id).color }]}
+                onPress={() => navigation.navigate('SeleccionEnfermedad', { 
+                  esAnadir: false, 
+                  enfermedadesActuales: enfermedadesUsuario 
+                })}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  {enfermedadActual?.iconoImagen && (
+                    <Image source={enfermedadActual.iconoImagen} style={{ width: 18, height: 18 }} />
+                  )}
+                  <Text style={[estilos.textoBotoncito, { color: obtenerColorEnfermedad(enfermedadActual.id).color }]}>
+                    Cambiar
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            )}
           </View>
 
           <TouchableOpacity
@@ -178,14 +434,14 @@ export default function PantallaInicio({ navigation }) {
 
         </View>
 
-        <View style={[estilos.cardEnfermedad, { borderColor: enfermedadActual.color }]}>
+        <View style={[estilos.cardEnfermedad, { borderColor: obtenerColorEnfermedad(enfermedadActual.id).color }]}>
           <Image
             source={enfermedadActual.iconoImagen}
             style={estilos.iconoEnfermedad}
           />
 
 
-          <Text style={[estilos.tituloEnfermedad, { color: enfermedadActual.colorOscuro }]}>
+          <Text style={[estilos.tituloEnfermedad, { color: '#1F2937' }]}>
             {enfermedadActual.nombre}
           </Text>
 
@@ -219,6 +475,9 @@ export default function PantallaInicio({ navigation }) {
 
           {historialRegistros.length > 0 ? (
             historialRegistros.slice(-5).reverse().map((registro, index) => {
+              // Obtener la enfermedad del registro
+              const enfermedadDelRegistro = Object.values(ENFERMEDADES).find(enf => enf.id === registro.enfermedad);
+              const colorRegistro = obtenerColorEnfermedad(registro.enfermedad).color;
               const valorPrincipal = registro.valores
                 ? Object.values(registro.valores)[0]
                 : 'N/A';
@@ -226,20 +485,42 @@ export default function PantallaInicio({ navigation }) {
               return (
                 <TouchableOpacity
                   key={index}
-                  style={estilos.itemRegistro}
-                  onPress={() => setRegistroSeleccionado(registro)}
+                  style={[estilos.itemRegistro, { borderLeftColor: colorRegistro, borderLeftWidth: 5 }]}
+                  onPress={() => {
+                    setRegistroSeleccionado(registro);
+                    // Pasar la enfermedad del registro para evaluación correcta
+                    setEstadoRegistroSeleccionado(evaluarEstadoRegistro(registro, enfermedadDelRegistro));
+                  }}
                 >
                   <View style={estilos.columnaTexto}>
-                    <Text style={estilos.fecha}>
-                      {new Date(registro.fecha).toLocaleDateString('es-ES')}
-                    </Text>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={estilos.fecha}>
+                        {new Date(registro.fecha).toLocaleDateString('es-ES')}
+                      </Text>
+                      {registro.enfermedadNombre && (
+                        <View style={[estilos.etiquetaEnfermedad, { backgroundColor: colorRegistro }]}>
+                          <Text style={estilos.textoEtiquetaEnfermedad}>
+                            {registro.enfermedadNombre.substring(0, 1).toUpperCase()}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    
+                    {registro.enfermedadNombre && (
+                      <Text style={[estilos.textoSecundario, { fontWeight: '600', color: colorRegistro, marginTop: 4 }]}>
+                        ○ {registro.enfermedadNombre}
+                      </Text>
+                    )}
 
                     <View style={{ marginTop: 6 }}>
-                      {Object.entries(registro.valores).map(([clave, valor], i) => (
-                        <Text key={i} style={estilos.textoSecundario}>
-                          {clave}: {valor || 'N/A'}
-                        </Text>
-                      ))}
+                      {Object.entries(registro.valores).slice(0, 2).map(([clave, valor], i) => {
+                        const { etiqueta, unidad } = obtenerDatosCampo(clave);
+                        return (
+                          <Text key={i} style={estilos.textoSecundario}>
+                            {etiqueta}: {valor || 'N/A'} {unidad && unidad}
+                          </Text>
+                        );
+                      })}
                     </View>
                   </View>
                 </TouchableOpacity>
@@ -251,53 +532,129 @@ export default function PantallaInicio({ navigation }) {
             </Text>
           )}
         </View>
-        {registroSeleccionado && (
-          <View style={estilos.modalFondo}>
-            <View style={estilos.modalAnimado}>
-              <View style={[
-                estilos.modalContenido,
-                { borderTopColor: enfermedadActual.color }
-              ]}>
-
-                {/* Header del modal */}
-                <Text style={[estilos.modalTitulo, { color: enfermedadActual.color }]}>
-                  Detalles del Registro
-                </Text>
-
-                <Text style={estilos.modalFecha}>
-                  {new Date(registroSeleccionado.fecha).toLocaleString('es-ES')}
-                </Text>
-
-                <View style={estilos.modalDivider} />
-
-                {/* Valores */}
-                <View style={{ marginTop: 5 }}>
-                  {Object.entries(registroSeleccionado.valores).map(([clave, valor], i) => (
-                    <View key={i} style={estilos.modalItem}>
-                      <Text style={estilos.modalClave}>{clave}</Text>
-                      <Text style={[estilos.modalValor, { color: enfermedadActual.colorOscuro }]}>
-                        {valor}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-
-                {/* Botón cerrar */}
-                <TouchableOpacity
-                  style={[estilos.modalBoton, { backgroundColor: enfermedadActual.color }]}
-                  onPress={() => setRegistroSeleccionado(null)}
-                  activeOpacity={0.8}
-                >
-                  <Text style={estilos.modalBotonTexto}>Cerrar</Text>
-                </TouchableOpacity>
-
-              </View>
-            </View>
-          </View>
-        )}
-
 
       </ScrollView>
+
+      {registroSeleccionado && (
+        <Pressable 
+          style={estilos.modalFondo}
+          onPress={() => {
+            setRegistroSeleccionado(null);
+            setEstadoRegistroSeleccionado(null);
+          }}
+        >
+            <View style={estilos.modalCentrado}>
+              <Pressable
+                onPress={(e) => e.stopPropagation()}
+                style={estilos.modalCardContainer}
+              >
+                <View style={[
+                  estilos.modalContenido,
+                  { borderTopColor: estadoRegistroSeleccionado?.color || '#2563EB' }
+                ]}>
+
+                  {/* Indicador de estado de salud */}
+                  {estadoRegistroSeleccionado && (
+                    <View style={estilos.seccionEstado}>
+                      <View style={[estilos.circuloEstado, { backgroundColor: estadoRegistroSeleccionado.color }]}>
+                        <Text style={estilos.iconoEstado}>
+                          {estadoRegistroSeleccionado.estado === 'bien' ? '✓' : estadoRegistroSeleccionado.estado === 'advertencia' ? '!' : '✕'}
+                        </Text>
+                      </View>
+                      <Text style={[estilos.estadoTexto, { color: estadoRegistroSeleccionado.color }]}>
+                        {estadoRegistroSeleccionado.mensaje}
+                      </Text>
+                    </View>
+                  )}
+
+                  {/* Header del modal */}
+                  <Text style={[estilos.modalTitulo, { color: '#2563EB' }]}>
+                    Detalles del Registro
+                  </Text>
+
+                  {registroSeleccionado.enfermedadNombre && (
+                    <Text style={[estilos.modalSubtitulo, { color: obtenerColorEnfermedad(registroSeleccionado.enfermedad).color }]}>
+                      ○ {registroSeleccionado.enfermedadNombre}
+                    </Text>
+                  )}
+
+                  <Text style={estilos.modalFecha}>
+                    {new Date(registroSeleccionado.fecha).toLocaleString('es-ES')}
+                  </Text>
+
+                  <View style={estilos.modalDivider} />
+
+                  {/* DETALLES DE PARÁMETROS */}
+                  {estadoRegistroSeleccionado?.detalles && estadoRegistroSeleccionado.detalles.length > 0 && (
+                    <View style={estilos.detallesContenedorModal}>
+                      <Text style={estilos.tituloDetallesModal}>Análisis de parámetros:</Text>
+                      {estadoRegistroSeleccionado.detalles.map((detalle, index) => (
+                        <View key={index} style={estilos.detalleItemModal}>
+                          <View style={estilos.detalleEncabezadoModal}>
+                            <Text style={estilos.nombreParametroModal}>{detalle.nombre}</Text>
+                            <View style={[estilos.estadoBadgeModal, { 
+                              backgroundColor: detalle.estado === 'Normal' || detalle.estado === 'Óptimo (bueno)' || detalle.estado === 'Adecuado (≥30 min)' ? '#D1FAE5' :
+                                              detalle.estado.includes('bajo') || detalle.estado.includes('Bajo') || detalle.estado.includes('Bajo') ? '#DBEAFE' :
+                                              detalle.estado.includes('alto') || detalle.estado.includes('Alto') || detalle.estado.includes('Elevado') || detalle.estado.includes('elevado') ? '#FEF08A' :
+                                              detalle.estado.includes('crítico') || detalle.estado.includes('Crítico') ? '#FECACA' :
+                                              '#F3F4F6'
+                            }]}>
+                              <Text style={[estilos.textoEstadoBadgeModal, {
+                                color: detalle.estado === 'Normal' || detalle.estado === 'Óptimo (bueno)' || detalle.estado === 'Adecuado (≥30 min)' ? '#065F46' :
+                                       detalle.estado.includes('bajo') || detalle.estado.includes('Bajo') ? '#0C4A6E' :
+                                       detalle.estado.includes('alto') || detalle.estado.includes('Alto') || detalle.estado.includes('Elevado') || detalle.estado.includes('elevado') ? '#854D0E' :
+                                       detalle.estado.includes('crítico') || detalle.estado.includes('Crítico') ? '#991B1B' :
+                                       '#374151'
+                              }]}>
+                                {detalle.estado}
+                              </Text>
+                            </View>
+                          </View>
+                          <Text style={estilos.valorParametroModal}>
+                            {detalle.valor} <Text style={estilos.unidadParametroModal}>{detalle.unidad}</Text>
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+
+                  {/* Valores */}
+                  <View style={{ marginTop: 5 }}>
+                    {Object.entries(registroSeleccionado.valores).map(([clave, valor], i) => {
+                      const { etiqueta, unidad } = obtenerDatosCampo(clave);
+                      // Remover paréntesis de la etiqueta
+                      const etiquetaLimpia = etiqueta.replace(/\s*\([^)]*\)\s*/g, '');
+                      return (
+                        <View key={i} style={estilos.modalItem}>
+                          <Text style={estilos.modalClave}>{etiquetaLimpia}</Text>
+                          <Text style={[estilos.modalValor, { color: '#1F2937' }]}>
+                            {valor}{unidad ? ` ${unidad}` : ''}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+
+                  {/* Botón cerrar */}
+                  <Text style={{ fontSize: 11, color: '#9CA3AF', textAlign: 'center', marginBottom: 12 }}>
+                    Toca fuera del popup para cerrarlo
+                  </Text>
+                  <TouchableOpacity
+                    style={[estilos.modalBoton, { backgroundColor: '#2563EB' }]}
+                    onPress={() => {
+                      setRegistroSeleccionado(null);
+                      setEstadoRegistroSeleccionado(null);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={estilos.modalBotonTexto}>Cerrar</Text>
+                  </TouchableOpacity>
+
+                </View>
+              </Pressable>
+            </View>
+          </Pressable>
+      )}
     </ImageBackground>
   );
 }
@@ -369,8 +726,10 @@ const estilos = StyleSheet.create({
   },
 
   iconoCambiar: {
-    fontSize: 24,
+    width: 32,
+    height: 32,
     marginRight: 12,
+    resizeMode: 'contain',
   },
 
   textoBotonCambiar: {
@@ -448,6 +807,7 @@ const estilos = StyleSheet.create({
 
   cardEnfermedad: {
     marginTop: 20,
+    marginHorizontal: 16,
     backgroundColor: 'white',
     borderRadius: 20,
     paddingVertical: 30,
@@ -479,6 +839,7 @@ const estilos = StyleSheet.create({
     borderRadius: 20,
     padding: 20,
     marginTop: 22,
+    marginHorizontal: 16,
     elevation: 5,
   },
   cardTitulo: {
@@ -547,16 +908,38 @@ const estilos = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 22,
-    paddingVertical: 10,
+    zIndex: 999,
+  },
+
+  modalCentrado: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+
+  modalCardContainer: {
+    width: '100%',
+    maxWidth: 350,
+  },
+
+  modalScrollView: {
+    maxHeight: '80%',
+    width: '100%',
+  },
+
+  modalScrollContent: {
+    flexGrow: 0,
+    justifyContent: 'center',
+    width: '100%',
   },
 
   modalAnimado: {
     width: '100%',
-    transform: [{ translateY: -12 }],
     opacity: 1,
   },
 
@@ -579,6 +962,13 @@ const estilos = StyleSheet.create({
     fontWeight: '800',
     textAlign: 'center',
     marginBottom: 4,
+  },
+
+  modalSubtitulo: {
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginBottom: 8,
   },
 
   modalFecha: {
@@ -633,6 +1023,32 @@ const estilos = StyleSheet.create({
     fontWeight: '800',
   },
 
+  seccionEstado: {
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+
+  circuloEstado: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+
+  iconoEstado: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: 'white',
+  },
+
+  estadoTexto: {
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+
   contenedorSeleccion: {
     flex: 1,
     justifyContent: 'center',
@@ -672,5 +1088,76 @@ const estilos = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#FFFFFF',
+  },
+
+  etiquetaEnfermedad: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  textoEtiquetaEnfermedad: {
+    color: '#FFF',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+
+  detallesContenedorModal: {
+    width: '100%',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+  },
+
+  tituloDetallesModal: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#374151',
+    marginBottom: 10,
+  },
+
+  detalleItemModal: {
+    marginBottom: 10,
+  },
+
+  detalleEncabezadoModal: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 5,
+  },
+
+  nombreParametroModal: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1F2937',
+    flex: 1,
+  },
+
+  estadoBadgeModal: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+    marginLeft: 8,
+  },
+
+  textoEstadoBadgeModal: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+
+  valorParametroModal: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1F2937',
+  },
+
+  unidadParametroModal: {
+    fontSize: 11,
+    fontWeight: '400',
+    color: '#9CA3AF',
   },
 });

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,26 +10,98 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import authService from '../services/authService';
-import { ENFERMEDADES } from '../data/enfermedades';
+import { diseaseService } from '../services/diseaseService';
 
-export default function PantallaSeleccionEnfermedad({ navigation }) {
+export default function PantallaSeleccionEnfermedad({ navigation, route }) {
 
   const [cargando, setCargando] = useState(false);
+  const [enfermedades, setEnfermedades] = useState([]);
+  const [cargandoEnfermedades, setCargandoEnfermedades] = useState(true);
+  const [seleccionadas, setSeleccionadas] = useState([]);
+  
+  // Si viene de "añadir más" (en perfil), cargamos las ya seleccionadas
+  const esAnadir = route?.params?.esAnadir || false;
+  const enfermedadesActuales = route?.params?.enfermedadesActuales || [];
 
-  const manejarSeleccion = async (id) => {
+  useEffect(() => {
+    cargarEnfermedades();
+    if (esAnadir && enfermedadesActuales.length > 0) {
+      setSeleccionadas(enfermedadesActuales);
+    }
+  }, []);
+
+  const cargarEnfermedades = async () => {
+    try {
+      setCargandoEnfermedades(true);
+      const enfs = await diseaseService.getAllDiseases();
+      // Convertir formato de BD al formato local
+      let enfermadadesFormateadas = enfs.map(enf => ({
+        id: enf.slug,
+        nombre: enf.name,
+        color: enf.color,
+        colorOscuro: enf.color_dark,
+        colorClaro: enf.color_light,
+        icono: enf.icon,
+        descripcion: enf.description,
+      }));
+      
+      // Si es modo "cambiar enfermedad", solo mostrar las ya seleccionadas
+      if (!esAnadir && enfermedadesActuales.length > 0) {
+        enfermadadesFormateadas = enfermadadesFormateadas.filter(enf => enfermedadesActuales.includes(enf.id));
+      }
+      
+      setEnfermedades(enfermadadesFormateadas);
+    } catch (error) {
+      console.error('Error al cargar enfermedades:', error);
+      Alert.alert('Error', 'No se pudieron cargar las enfermedades');
+    } finally {
+      setCargandoEnfermedades(false);
+    }
+  };
+
+  const toggleSeleccion = (id) => {
+    setSeleccionadas(prev => 
+      prev.includes(id) 
+        ? prev.filter(item => item !== id)
+        : [...prev, id]
+    );
+  };
+
+  const manejarConfirmar = async () => {
+    if (seleccionadas.length === 0) {
+      Alert.alert('Error', 'Debes seleccionar al menos una condición');
+      return;
+    }
+
     setCargando(true);
     try {
-      // Actualizar la enfermedad en la base de datos
-      await authService.updateEnfermedad(id);
-      
-      navigation.reset({
-        index: 0,
-        routes: [{ name: 'Main', params: { screen: 'Inicio' } }],
-      });
+      if (esAnadir) {
+        // Modo "añadir": guardar todas las seleccionadas
+        await authService.updateEnfermedades(seleccionadas);
+        navigation.goBack();
+      } else if (enfermedadesActuales.length > 0 && seleccionadas.length === 1) {
+        // Modo "cambiar enfermedad": solo cambiar cuál es la actual, mantener las otras
+        // Solo cambiar la enfermedad actual (guardamos el array pero con la primera como actual)
+        const todasLasEnfermedades = [...new Set([...enfermedadesActuales, ...seleccionadas])];
+        await authService.updateEnfermedades(todasLasEnfermedades);
+        
+        // Reordenar para que la seleccionada sea la primera (actual)
+        const reordenadas = [seleccionadas[0], ...todasLasEnfermedades.filter(e => e !== seleccionadas[0])];
+        await authService.updateEnfermedades(reordenadas);
+        
+        navigation.goBack();
+      } else {
+        // Modo registro inicial: guardar todas las seleccionadas
+        await authService.updateEnfermedades(seleccionadas);
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'Main', params: { screen: 'Inicio' } }],
+        });
+      }
 
     } catch (error) {
       console.log('Error:', error);
-      Alert.alert('Error', 'No se pudo guardar la enfermedad seleccionada');
+      Alert.alert('Error', 'No se pudieron guardar las enfermedades seleccionadas');
     } finally {
       setCargando(false);
     }
@@ -53,36 +125,74 @@ export default function PantallaSeleccionEnfermedad({ navigation }) {
             <Text style={estilos.textoAtras}>←</Text>
           </TouchableOpacity>
 
-          <Text style={estilos.titulo}>Selecciona tu condición</Text>
+          <Text style={estilos.titulo}>Selecciona tus condiciones</Text>
           <Text style={estilos.subtitulo}>
-            Elige la condición que deseas monitorear
+            {esAnadir 
+              ? 'Elige las condiciones adicionales a monitorear' 
+              : 'Selecciona mínimo 1 (puedes elegir todas)'}
           </Text>
 
           <View style={estilos.listaEnfermedades}>
-            {Object.values(ENFERMEDADES).map((item) => (
-              <TouchableOpacity
-                key={item.id}
-                style={[estilos.cardEnfermedad, { borderColor: item.color }]}
-                activeOpacity={0.8}
-                onPress={() => manejarSeleccion(item.id)}
-                disabled={cargando}
-              >
-                <Text style={estilos.icono}>{item.icono}</Text>
+            {cargandoEnfermedades ? (
+              <ActivityIndicator color="#2563EB" size="large" style={{ marginVertical: 40 }} />
+            ) : (
+              enfermedades.map((item) => {
+                const estaSeleccionada = seleccionadas.includes(item.id);
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[
+                      estilos.cardEnfermedad, 
+                      { 
+                        borderColor: estaSeleccionada ? item.color : '#D1D5DB',
+                        backgroundColor: estaSeleccionada ? item.colorClaro : '#F9FAFB'
+                      }
+                    ]}
+                    activeOpacity={0.8}
+                    onPress={() => toggleSeleccion(item.id)}
+                    disabled={cargando}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={[estilos.nombre, { color: item.colorOscuro }]}>
+                        {item.nombre}
+                      </Text>
 
-                <View style={{ flex: 1 }}>
-                  <Text style={[estilos.nombre, { color: item.colorOscuro }]}>
-                    {item.nombre}
-                  </Text>
+                      <Text style={estilos.descripcion}>{item.descripcion}</Text>
+                    </View>
 
-                  <Text style={estilos.descripcion}>{item.descripcion}</Text>
-                </View>
-
-                {cargando && (
-                  <ActivityIndicator color="#2563EB" size="small" />
-                )}
-              </TouchableOpacity>
-            ))}
+                    <View 
+                      style={[
+                        estilos.checkbox,
+                        { 
+                          borderColor: estaSeleccionada ? item.color : '#D1D5DB',
+                          backgroundColor: estaSeleccionada ? item.color : '#FFF'
+                        }
+                      ]}
+                    >
+                      {estaSeleccionada && (
+                        <Text style={{ color: '#FFF', fontWeight: 'bold' }}>✓</Text>
+                      )}
+                    </View>
+                  </TouchableOpacity>
+                );
+              })
+            )}
           </View>
+
+          <TouchableOpacity
+            style={[estilos.botonConfirmar, { opacity: seleccionadas.length === 0 ? 0.5 : 1 }]}
+            onPress={manejarConfirmar}
+            disabled={cargando || seleccionadas.length === 0}
+            activeOpacity={0.8}
+          >
+            {cargando ? (
+              <ActivityIndicator color="#FFF" size="small" />
+            ) : (
+              <Text style={estilos.textoBotonConfirmar}>
+                Confirmar ({seleccionadas.length})
+              </Text>
+            )}
+          </TouchableOpacity>
 
         </View>
 
@@ -175,5 +285,29 @@ const estilos = StyleSheet.create({
   descripcion: {
     fontSize: 14,
     color: '#6B7280',
+  },
+
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 12,
+  },
+
+  botonConfirmar: {
+    backgroundColor: '#2563EB',
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 24,
+  },
+
+  textoBotonConfirmar: {
+    color: '#FFF',
+    fontSize: 16,
+    fontWeight: '700',
   },
 });

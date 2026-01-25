@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,8 +9,13 @@ import {
   ImageBackground,
   Alert,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import authService from '../services/authService';
+import { diseaseService } from '../services/diseaseService';
 
 export default function PantallaRegistroInicial({ navigation }) {
 
@@ -24,38 +29,124 @@ export default function PantallaRegistroInicial({ navigation }) {
   const [altura, setAltura] = useState('');
   const [sexo, setSexo] = useState(null);
   const [cargando, setCargando] = useState(false);
+  // paso 1: email/pass, paso 2: enfermedades, paso 3: datos personales
+  const [paso, setPaso] = useState(1);
+  const [enfermedades, setEnfermedades] = useState([]);
+  const [enfermedadesSeleccionadas, setEnfermedadesSeleccionadas] = useState([]);
+  const [cargandoEnfermedades, setCargandoEnfermedades] = useState(false);
+  // Para mostrar/ocultar contraseña
+  const [mostrarPassword, setMostrarPassword] = useState(false);
+  const [mostrarConfirmPassword, setMostrarConfirmPassword] = useState(false);
+
+  useEffect(() => {
+    if (paso === 2) {
+      cargarEnfermedades();
+    }
+  }, [paso]);
+
+  const cargarEnfermedades = async () => {
+    try {
+      setCargandoEnfermedades(true);
+      console.log('Iniciando carga de enfermedades...');
+      const enfs = await diseaseService.getAllDiseases();
+      console.log('Enfermedades recibidas:', enfs);
+      
+      if (!enfs || enfs.length === 0) {
+        console.warn('No se recibieron enfermedades del API');
+        Alert.alert('Error', 'No hay enfermedades disponibles');
+        return;
+      }
+      
+      const enfermadadesFormateadas = enfs.map(enf => ({
+        id: enf.slug,
+        nombre: enf.name,
+        icono: enf.icon,
+      }));
+      console.log('Enfermedades formateadas:', enfermadadesFormateadas);
+      setEnfermedades(enfermadadesFormateadas);
+    } catch (error) {
+      console.error('Error al cargar enfermedades:', error.message);
+      console.error('Stack:', error);
+      Alert.alert('Error', 'No se pudieron cargar las enfermedades: ' + error.message);
+    } finally {
+      setCargandoEnfermedades(false);
+    }
+  };
 
   const validarEmail = (email) => {
     const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return regex.test(email);
   };
 
-  const manejarRegistro = async () => {
-    // Validaciones
-    if (!nombre || !apellido || !email || !password || !fechaNacimiento || !peso || !altura || !sexo) {
+  // Validar paso 1: email y contraseña
+  const validarPaso1 = () => {
+    if (!email || !password || !confirmPassword) {
       Alert.alert('Error', 'Por favor completa todos los campos');
-      return;
+      return false;
     }
 
     if (!validarEmail(email)) {
       Alert.alert('Error', 'Email inválido');
-      return;
+      return false;
     }
 
     if (password !== confirmPassword) {
       Alert.alert('Error', 'Las contraseñas no coinciden');
-      return;
+      return false;
     }
 
     if (password.length < 6) {
       Alert.alert('Error', 'La contraseña debe tener al menos 6 caracteres');
-      return;
+      return false;
+    }
+
+    return true;
+  };
+
+  // Validar paso 3: datos personales
+  const validarPaso3 = () => {
+    if (!nombre || !apellido || !fechaNacimiento || !peso || !altura || !sexo) {
+      Alert.alert('Error', 'Por favor completa todos los campos');
+      return false;
     }
 
     if (isNaN(peso) || isNaN(altura)) {
       Alert.alert('Error', 'Peso y altura deben ser numéricos');
+      return false;
+    }
+
+    return true;
+  };
+
+  const toggleEnfermedad = (id) => {
+    setEnfermedadesSeleccionadas(prev =>
+      prev.includes(id)
+        ? prev.filter(item => item !== id)
+        : [...prev, id]
+    );
+  };
+
+  const manejarContinuarPaso1 = () => {
+    if (!validarPaso1()) return;
+    setPaso(2);
+  };
+
+  const manejarContinuarPaso2 = () => {
+    if (enfermedadesSeleccionadas.length === 0) {
+      Alert.alert('Error', 'Debes seleccionar al menos una condición');
       return;
     }
+    setPaso(3);
+  };
+
+  const manejarAtras = () => {
+    if (paso > 1) {
+      setPaso(paso - 1);
+    }
+  };
+
+  const manejarRegistroFinal = async () => {
+    if (!validarPaso3()) return;
 
     setCargando(true);
 
@@ -71,11 +162,17 @@ export default function PantallaRegistroInicial({ navigation }) {
         sexo,
       };
 
-      // Llamar al servicio de registro
+      // Registrar usuario
       const respuesta = await authService.register(datosPaciente);
-      
-      Alert.alert('Éxito', 'Usuario registrado correctamente');
-      navigation.replace('SeleccionEnfermedad');
+
+      // Guardar enfermedades seleccionadas
+      await authService.updateEnfermedades(enfermedadesSeleccionadas);
+
+      // Ir directo a Inicio
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'Main', params: { screen: 'Inicio' } }],
+      });
 
     } catch (error) {
       console.log('Error de registro:', error);
@@ -86,6 +183,189 @@ export default function PantallaRegistroInicial({ navigation }) {
     }
   };
 
+  // PASO 1: Email y Contraseña
+  if (paso === 1) {
+    return (
+      <ImageBackground
+        source={require('../../assets/images/background_2.png')}
+        style={estilos.fondo}
+        resizeMode="cover"
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+        >
+          <ScrollView contentContainerStyle={estilos.scrollContenido}>
+
+            <View style={estilos.card}>
+              <View style={estilos.headerCentro}>
+                <TouchableOpacity
+                  style={estilos.areaFlecha}
+                  onPress={() => navigation.goBack()}
+                >
+                  <MaterialCommunityIcons name="chevron-left" size={28} color="#2563EB" />
+                </TouchableOpacity>
+                <Text style={estilos.titulo}>Paso 1/3: Cuenta</Text>
+                <View style={estilos.areaFlecha} />
+              </View>
+
+              <Text style={estilos.subtitulo}>Crea tu cuenta</Text>
+
+              <View style={estilos.grupoEntrada}>
+                <Text style={estilos.etiqueta}>Email</Text>
+                <TextInput
+                  style={estilos.entrada}
+                  placeholder="tu@email.com"
+                  value={email}
+                  onChangeText={setEmail}
+                  keyboardType="email-address"
+                  editable={!cargando}
+                  placeholderTextColor="#9CA3AF"
+                />
+              </View>
+
+              <View style={estilos.grupoEntrada}>
+                <Text style={estilos.etiqueta}>Contraseña</Text>
+                <View style={estilos.inputConIcono}>
+                  <TextInput
+                    style={estilos.entradaConIcono}
+                    placeholder="Al menos 6 caracteres"
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry={!mostrarPassword}
+                    editable={!cargando}
+                    placeholderTextColor="#9CA3AF"
+                  />
+                  <TouchableOpacity
+                    style={estilos.botonIcono}
+                    onPress={() => setMostrarPassword(!mostrarPassword)}
+                  >
+                    <Text style={estilos.iconoOjo}>
+                      {mostrarPassword ? 'Ocultar' : 'Ver'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <View style={estilos.grupoEntrada}>
+                <Text style={estilos.etiqueta}>Confirmar Contraseña</Text>
+                <View style={estilos.inputConIcono}>
+                  <TextInput
+                    style={estilos.entradaConIcono}
+                    placeholder="Repite tu contraseña"
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    secureTextEntry={!mostrarConfirmPassword}
+                    editable={!cargando}
+                    placeholderTextColor="#9CA3AF"
+                  />
+                  <TouchableOpacity
+                    style={estilos.botonIcono}
+                    onPress={() => setMostrarConfirmPassword(!mostrarConfirmPassword)}
+                  >
+                    <Text style={estilos.iconoOjo}>
+                      {mostrarConfirmPassword ? 'Ocultar' : 'Ver'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={[estilos.botonContinuar, cargando && estilos.botonDeshabilitado]}
+                onPress={manejarContinuarPaso1}
+                disabled={cargando}
+                activeOpacity={0.85}
+              >
+                <Text style={estilos.textoBotonContinuar}>Continuar →</Text>
+              </TouchableOpacity>
+
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </ImageBackground>
+    );
+  }
+
+  // PASO 2: Seleccionar enfermedades
+  if (paso === 2) {
+    return (
+      <ImageBackground
+        source={require('../../assets/images/background_1.png')}
+        style={estilos.fondo}
+        resizeMode="cover"
+      >
+        <ScrollView contentContainerStyle={estilos.scrollContenido}>
+          <View style={estilos.card}>
+            <View style={estilos.headerCentro}>
+              <TouchableOpacity
+                style={estilos.areaFlecha}
+                onPress={manejarAtras}
+                disabled={cargando}
+              >
+                <MaterialCommunityIcons name="chevron-left" size={28} color="#2563EB" />
+              </TouchableOpacity>
+              <Text style={estilos.titulo}>Paso 2/3: Condiciones</Text>
+              <View style={estilos.areaFlecha} />
+            </View>
+
+            <Text style={estilos.subtitulo}>
+              Selecciona qué monitorear (mín. 1)
+            </Text>
+
+            {cargandoEnfermedades ? (
+              <ActivityIndicator color="#2563EB" size="large" style={{ marginVertical: 40 }} />
+            ) : (
+              <View style={estilos.listaEnfermedades}>
+                {enfermedades.map((enf) => {
+                  const estaSeleccionada = enfermedadesSeleccionadas.includes(enf.id);
+                  return (
+                    <TouchableOpacity
+                      key={enf.id}
+                      style={[
+                        estilos.cardEnfermedad,
+                        estaSeleccionada && estilos.cardEnfermedadActiva
+                      ]}
+                      onPress={() => toggleEnfermedad(enf.id)}
+                      disabled={cargando}
+                    >
+                      <Text style={estilos.iconoEnfermedad}>{enf.icono}</Text>
+                      <Text style={estilos.nombreEnfermedad}>{enf.nombre}</Text>
+                      <View
+                        style={[
+                          estilos.checkbox,
+                          estaSeleccionada && estilos.checkboxActivo
+                        ]}
+                      >
+                        {estaSeleccionada && (
+                          <Text style={estilos.checkmark}>✓</Text>
+                        )}
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
+
+            <TouchableOpacity
+              style={[
+                estilos.botonContinuar,
+                (cargando || enfermedadesSeleccionadas.length === 0) && estilos.botonDeshabilitado
+              ]}
+              onPress={manejarContinuarPaso2}
+              disabled={cargando || enfermedadesSeleccionadas.length === 0}
+              activeOpacity={0.85}
+            >
+              <Text style={estilos.textoBotonContinuar}>
+                Continuar → ({enfermedadesSeleccionadas.length})
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </ImageBackground>
+    );
+  }
+
+  // PASO 3: Datos personales
   return (
     <ImageBackground
       source={require('../../assets/images/background_2.png')}
@@ -98,11 +378,12 @@ export default function PantallaRegistroInicial({ navigation }) {
           <View style={estilos.headerCentro}>
             <TouchableOpacity
               style={estilos.areaFlecha}
-              onPress={() => navigation.goBack()}
+              onPress={manejarAtras}
+              disabled={cargando}
             >
-              <Text style={estilos.textoAtras}>←</Text>
+              <MaterialCommunityIcons name="chevron-left" size={28} color="#2563EB" />
             </TouchableOpacity>
-            <Text style={estilos.titulo}>Registro Inicial</Text>
+            <Text style={estilos.titulo}>Paso 3/3: Perfil</Text>
             <View style={estilos.areaFlecha} />
           </View>
 
@@ -127,45 +408,6 @@ export default function PantallaRegistroInicial({ navigation }) {
               placeholder="Tu apellido"
               value={apellido}
               onChangeText={setApellido}
-              editable={!cargando}
-              placeholderTextColor="#9CA3AF"
-            />
-          </View>
-
-          <View style={estilos.grupoEntrada}>
-            <Text style={estilos.etiqueta}>Email</Text>
-            <TextInput
-              style={estilos.entrada}
-              placeholder="tu@email.com"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              editable={!cargando}
-              placeholderTextColor="#9CA3AF"
-            />
-          </View>
-
-          <View style={estilos.grupoEntrada}>
-            <Text style={estilos.etiqueta}>Contraseña</Text>
-            <TextInput
-              style={estilos.entrada}
-              placeholder="Al menos 6 caracteres"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry={true}
-              editable={!cargando}
-              placeholderTextColor="#9CA3AF"
-            />
-          </View>
-
-          <View style={estilos.grupoEntrada}>
-            <Text style={estilos.etiqueta}>Confirmar Contraseña</Text>
-            <TextInput
-              style={estilos.entrada}
-              placeholder="Repite tu contraseña"
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              secureTextEntry={true}
               editable={!cargando}
               placeholderTextColor="#9CA3AF"
             />
@@ -250,15 +492,18 @@ export default function PantallaRegistroInicial({ navigation }) {
           </View>
 
           <TouchableOpacity
-            style={[estilos.botonContinuar, cargando && estilos.botonDeshabilitado]}
-            onPress={manejarRegistro}
+            style={[
+              estilos.botonContinuar,
+              cargando && estilos.botonDeshabilitado
+            ]}
+            onPress={manejarRegistroFinal}
             disabled={cargando}
             activeOpacity={0.85}
           >
             {cargando ? (
               <ActivityIndicator color="#FFFFFF" />
             ) : (
-              <Text style={estilos.textoBotonContinuar}>Registrarse</Text>
+              <Text style={estilos.textoBotonContinuar}>Finalizar Registro</Text>
             )}
           </TouchableOpacity>
 
@@ -381,6 +626,59 @@ const estilos = StyleSheet.create({
     color: '#1D4ED8',
   },
 
+  listaEnfermedades: {
+    marginBottom: 20,
+  },
+
+  cardEnfermedad: {
+    flexDirection: 'row',
+    backgroundColor: '#F9FAFB',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: '#E5E7EB',
+    marginBottom: 12,
+    alignItems: 'center',
+  },
+
+  cardEnfermedadActiva: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#2563EB',
+  },
+
+  iconoEnfermedad: {
+    fontSize: 32,
+    marginRight: 12,
+  },
+
+  nombreEnfermedad: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+  },
+
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: '#D1D5DB',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  checkboxActivo: {
+    backgroundColor: '#2563EB',
+    borderColor: '#2563EB',
+  },
+
+  checkmark: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+
   botonContinuar: {
     backgroundColor: '#2563EB',
     borderRadius: 10,
@@ -395,5 +693,33 @@ const estilos = StyleSheet.create({
     fontSize: 18,
     textAlign: 'center',
     fontWeight: '700',
+  },
+
+  inputConIcono: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    paddingRight: 10,
+  },
+
+  entradaConIcono: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    fontSize: 16,
+    color: '#111827',
+  },
+
+  botonIcono: {
+    padding: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  iconoOjo: {
+    fontSize: 20,
   },
 });

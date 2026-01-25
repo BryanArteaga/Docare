@@ -1,11 +1,11 @@
 import React from 'react';
-import { StatusBar, Text } from 'react-native';
+import { StatusBar } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import PantallaWelcome from './src/screens/PantallaWelcome';
-import PantallaRegistroEmail from './src/screens/PantallaRegistroEmail';
-import PantallaRegistroPersonal from './src/screens/PantallaRegistroPersonal';
+import PantallaRegistroInicial from './src/screens/PantallaRegistroInicial';
 import PantallaLogin from './src/screens/PantallaLogin';
 import PantallaSeleccionEnfermedad from './src/screens/PantallaSeleccionEnfermedad';
 import PantallaInicio from './src/screens/PantallaInicio';
@@ -21,10 +21,8 @@ function AuthStack() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Welcome" component={PantallaWelcome} />
-      <Stack.Screen name="RegistroEmail" component={PantallaRegistroEmail} />
-      <Stack.Screen name="RegistroPersonal" component={PantallaRegistroPersonal} />
+      <Stack.Screen name="RegistroInicial" component={PantallaRegistroInicial} />
       <Stack.Screen name="Login" component={PantallaLogin} />
-      <Stack.Screen name="SeleccionEnfermedad" component={PantallaSeleccionEnfermedad} />
     </Stack.Navigator>
   );
 }
@@ -54,6 +52,7 @@ function PerfilStack() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="PerfilMain" component={PantallaPerfil} />
+      <Stack.Screen name="SeleccionEnfermedad" component={PantallaSeleccionEnfermedad} />
     </Stack.Navigator>
   );
 }
@@ -86,8 +85,8 @@ function MainTabs() {
         component={InicioStack}
         options={{
           tabBarLabel: 'Inicio',
-          tabBarIcon: ({ color }) => (
-            <Text style={{ fontSize: 24, color }}>🏠</Text>
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="home" color={color} size={size || 24} />
           ),
         }}
       />
@@ -96,8 +95,8 @@ function MainTabs() {
         component={EjerciciosStack}
         options={{
           tabBarLabel: 'Ejercicios',
-          tabBarIcon: ({ color }) => (
-            <Text style={{ fontSize: 24, color }}>💪</Text>
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="dumbbell" color={color} size={size || 24} />
           ),
         }}
       />
@@ -106,8 +105,8 @@ function MainTabs() {
         component={PerfilStack}
         options={{
           tabBarLabel: 'Perfil',
-          tabBarIcon: ({ color }) => (
-            <Text style={{ fontSize: 24, color }}>👤</Text>
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="account" color={color} size={size || 24} />
           ),
         }}
       />
