@@ -15,6 +15,8 @@ class DiseaseExercise extends Model
         'frequency',
         'description',
         'order',
+        'series',
+        'tiempo_serie',
     ];
 
     public function disease(): BelongsTo

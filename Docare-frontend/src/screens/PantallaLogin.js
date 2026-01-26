@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import authService from '../services/authService';
+import { themesService } from '../services/themesService';
 
 export default function PantallaLogin({ navigation }) {
   const [email, setEmail] = useState('');
@@ -45,6 +46,9 @@ export default function PantallaLogin({ navigation }) {
 
     try {
       const respuesta = await authService.login(email, password);
+
+      // Inicializar tema al login
+      await themesService.initializeDefaultTheme();
 
       console.log('=== INICIO DE SESIÓN EXITOSO ===');
       console.log(`Token generado: ${respuesta.token}`);

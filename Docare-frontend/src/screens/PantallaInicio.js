@@ -7,16 +7,19 @@ import {
   StyleSheet,
   ImageBackground,
   Image,
-  Pressable
+  Pressable,
+  StatusBar
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { diseaseService } from '../services/diseaseService';
 import { ENFERMEDADES } from '../data/enfermedades_nueva';
 import { obtenerColorEnfermedad } from '../data/coloresEnfermedades';
+import { useTheme } from '../context/ThemeContext';
 
 export default function PantallaInicio({ navigation }) {
   const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
   const [datosPaciente, setDatosPaciente] = useState(null);
   const [enfermedadActual, setEnfermedadActual] = useState(null);
   const [enfermedadesUsuario, setEnfermedadesUsuario] = useState([]);
@@ -329,25 +332,30 @@ export default function PantallaInicio({ navigation }) {
 
   return (
     <ImageBackground
-      source={require('../../assets/images/background_2.png')}
-      style={estilos.fondo}
+      source={
+        theme.backgroundImage && typeof theme.backgroundImage === 'string'
+          ? { uri: theme.backgroundImage }
+          : theme.backgroundImage || require('../../assets/images/background_2.png')
+      }
+      style={[estilos.fondo, { backgroundColor: theme.primaryColor }]}
       resizeMode="cover"
     >
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <ScrollView
         contentContainerStyle={[
           estilos.scrollContenido,
-          { paddingTop: insets.top + 10 }
+          { paddingTop: 45 }
         ]}
       >
 
 
-        <View style={[estilos.cardBienvenida, { borderLeftColor: obtenerColorEnfermedad(enfermedadActual.id).color }]}>
+        <View style={[estilos.cardBienvenida, { borderLeftColor: obtenerColorEnfermedad(enfermedadActual.id).color, backgroundColor: theme.primaryColor }]}>
           <View style={estilos.encabezadoBienvenida}>
             <View style={estilos.saludoSection}>
-              <Text style={estilos.textoBienvenida}>
+              <Text style={[estilos.textoBienvenida, { color: theme.textColor }]}>
                 ¡Bienvenido, {datosPaciente.nombre}!
               </Text>
-              <Text style={estilos.subtextoEmpowerment}>
+              <Text style={[estilos.subtextoEmpowerment, { color: theme.textColor + '99' }]}>
                 Cuidando tu {enfermedadActual.nombre.toLowerCase()}
               </Text>
             </View>
@@ -369,7 +377,7 @@ export default function PantallaInicio({ navigation }) {
 
           {enfermedadesUsuario.length > 1 && (
             <TouchableOpacity 
-              style={[estilos.botonCambiarEnfermedadMejorado, { backgroundColor: obtenerColorEnfermedad(enfermedadActual.id).color }]}
+              style={[estilos.botonCambiarEnfermedadMejorado, { backgroundColor: theme.accentColor }]}
               onPress={() => navigation.navigate('SeleccionEnfermedad', { 
                 esAnadir: false, 
                 enfermedadesActuales: enfermedadesUsuario 
@@ -380,14 +388,14 @@ export default function PantallaInicio({ navigation }) {
               )}
               <View style={estilos.textoBotonCambiar}>
                 <Text style={[estilos.textoPrincipalBoton, { 
-                  color: (enfermedadActual.id === 'diabetes' || enfermedadActual.id === 'sobrepeso') ? '#333333' : '#FFFFFF' 
+                  color: '#FFFFFF' 
                 }]}>Cambiar Condición</Text>
                 <Text style={[estilos.textoSecundarioBoton, { 
-                  color: (enfermedadActual.id === 'diabetes' || enfermedadActual.id === 'sobrepeso') ? '#555555' : '#F0F0F0' 
+                  color: 'rgba(255, 255, 255, 0.8)' 
                 }]}>Ver otras enfermedades ({enfermedadesUsuario.length})</Text>
               </View>
               <Text style={[estilos.flechaCambiar, { 
-                color: (enfermedadActual.id === 'diabetes' || enfermedadActual.id === 'sobrepeso') ? '#333333' : '#FFFFFF' 
+                color: '#FFFFFF' 
               }]}>›</Text>
             </TouchableOpacity>
           )}
@@ -434,44 +442,44 @@ export default function PantallaInicio({ navigation }) {
 
         </View>
 
-        <View style={[estilos.cardEnfermedad, { borderColor: obtenerColorEnfermedad(enfermedadActual.id).color }]}>
+        <View style={[estilos.cardEnfermedad, { borderColor: obtenerColorEnfermedad(enfermedadActual.id).color, backgroundColor: theme.primaryColor }]}>
           <Image
             source={enfermedadActual.iconoImagen}
             style={estilos.iconoEnfermedad}
           />
 
 
-          <Text style={[estilos.tituloEnfermedad, { color: '#1F2937' }]}>
+          <Text style={[estilos.tituloEnfermedad, { color: theme.textColor }]}>
             {enfermedadActual.nombre}
           </Text>
 
-          <Text style={estilos.descripcionEnfermedad}>
+          <Text style={[estilos.descripcionEnfermedad, { color: theme.textColor + '99' }]}>
             {enfermedadActual.descripcion}
           </Text>
         </View>
 
-        <View style={estilos.card}>
-          <Text style={estilos.cardTitulo}>Acciones Rápidas</Text>
+        <View style={[estilos.card, { backgroundColor: theme.primaryColor }]}>
+          <Text style={[estilos.cardTitulo, { color: theme.textColor }]}>Acciones Rápidas</Text>
 
           <View style={estilos.filaBotones}>
             <TouchableOpacity
-              style={estilos.botonAccion}
+              style={[estilos.botonAccion, { backgroundColor: theme.accentColor }]}
               onPress={() => navigation.navigate('RegistroSalud')}
             >
-              <Text style={estilos.botonTexto}>Registro Salud</Text>
+              <Text style={[estilos.botonTexto, { color: '#FFFFFF' }]}>Registro Salud</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={estilos.botonAccion}
+              style={[estilos.botonAccion, { backgroundColor: theme.accentColor }]}
               onPress={() => navigation.navigate('Ejercicios')}
             >
-              <Text style={estilos.botonTexto}>Ejercicios</Text>
+              <Text style={[estilos.botonTexto, { color: '#FFFFFF' }]}>Ejercicios</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        <View style={estilos.card}>
-          <Text style={estilos.cardTitulo}>Últimos Registros</Text>
+        <View style={[estilos.card, { backgroundColor: theme.primaryColor }]}>
+          <Text style={[estilos.cardTitulo, { color: theme.textColor }]}>Últimos Registros</Text>
 
           {historialRegistros.length > 0 ? (
             historialRegistros.slice(-5).reverse().map((registro, index) => {
@@ -680,7 +688,6 @@ const estilos = StyleSheet.create({
     marginVertical: 16,
     paddingVertical: 20,
     paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderLeftWidth: 5,
     shadowColor: '#000',
@@ -705,13 +712,11 @@ const estilos = StyleSheet.create({
   textoBienvenida: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#1F2937',
     marginBottom: 4,
   },
 
   subtextoEmpowerment: {
     fontSize: 14,
-    color: '#6B7280',
     fontWeight: '500',
   },
 

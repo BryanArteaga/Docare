@@ -51,10 +51,11 @@ export const ENFERMEDADES = {
     
     ejercicios: [
       { id: 1, nombre: 'Caminar', duracion: '30 min', intensidad: 'Moderado', frecuencia: 'Diario' },
-      { id: 2, nombre: 'Nadar', duracion: '45 min', intensidad: 'Moderado-Alto', frecuencia: '3x semana' },
-      { id: 3, nombre: 'Ciclismo', duracion: '40 min', intensidad: 'Moderado', frecuencia: '4x semana' },
-      { id: 4, nombre: 'Trote ligero', duracion: '30 min', intensidad: 'Moderado-Alto', frecuencia: '3x semana' },
+      { id: 2, nombre: 'Nadar', duracion: '3 series x 15 min', series: 3, tiempoSerie: 15, intensidad: 'Moderado-Alto', frecuencia: '3x semana' },
+      { id: 3, nombre: 'Ciclismo', duracion: '4 series x 10 min', series: 4, tiempoSerie: 10, intensidad: 'Moderado', frecuencia: '4x semana' },
+      { id: 4, nombre: 'Trote ligero', duracion: '3 series x 10 min', series: 3, tiempoSerie: 10, intensidad: 'Moderado-Alto', frecuencia: '3x semana' },
     ],
+    // Ejercicios de cardio: duración continua en minutos
   },
 
   HIPERTENSION: {
@@ -96,11 +97,12 @@ export const ENFERMEDADES = {
     ],
     
     ejercicios: [
-      { id: 1, nombre: 'Yoga', duracion: '45 min', intensidad: 'Bajo', frecuencia: '5x semana' },
-      { id: 2, nombre: 'Meditación', duracion: '15 min', intensidad: 'Bajo', frecuencia: 'Diario' },
-      { id: 3, nombre: 'Caminar al aire libre', duracion: '45 min', intensidad: 'Bajo', frecuencia: 'Diario' },
-      { id: 4, nombre: 'Tai Chi', duracion: '30 min', intensidad: 'Bajo', frecuencia: '3x semana' },
+      { id: 1, nombre: 'Yoga', duracion: '3 series x 15 min', series: 3, tiempoSerie: 15, intensidad: 'Bajo', frecuencia: '5x semana' },
+      { id: 2, nombre: 'Meditación', duracion: '3 series x 5 min', series: 3, tiempoSerie: 5, intensidad: 'Bajo', frecuencia: 'Diario' },
+      { id: 3, nombre: 'Caminar al aire libre', duracion: '3 series x 15 min', series: 3, tiempoSerie: 15, intensidad: 'Bajo', frecuencia: 'Diario' },
+      { id: 4, nombre: 'Tai Chi', duracion: '3 series x 10 min', series: 3, tiempoSerie: 10, intensidad: 'Bajo', frecuencia: '3x semana' },
     ],
+    // Ejercicios de relajación: duración continua en minutos
   },
 
   DIABETES: {
@@ -144,10 +146,11 @@ export const ENFERMEDADES = {
     
     ejercicios: [
       { id: 1, nombre: 'Caminar después de comer', duracion: '15 min', intensidad: 'Bajo', frecuencia: 'Diario' },
-      { id: 2, nombre: 'Pilates', duracion: '30 min', intensidad: 'Moderado', frecuencia: '3x semana' },
-      { id: 3, nombre: 'Entrenamiento de resistencia', duracion: '30 min', intensidad: 'Moderado', frecuencia: '2x semana' },
-      { id: 4, nombre: 'Natación', duracion: '30 min', intensidad: 'Moderado', frecuencia: '2x semana' },
+      { id: 2, nombre: 'Pilates', duracion: '3 series x 10 min', series: 3, tiempoSerie: 10, intensidad: 'Moderado', frecuencia: '3x semana' },
+      { id: 3, nombre: 'Entrenamiento de resistencia', duracion: '4 series x 7.5 min', series: 4, tiempoSerie: 7.5, intensidad: 'Moderado', frecuencia: '2x semana' },
+      { id: 4, nombre: 'Natación', duracion: '3 series x 10 min', series: 3, tiempoSerie: 10, intensidad: 'Moderado', frecuencia: '2x semana' },
     ],
+    // Ejercicios de control glucémico: duración continua en minutos
   },
 
   SOBREPESO: {
@@ -192,12 +195,13 @@ export const ENFERMEDADES = {
     ],
     
     ejercicios: [
-      { id: 1, nombre: 'Sentadillas', duracion: '3 series', intensidad: 'Alto', frecuencia: '4x semana' },
-      { id: 2, nombre: 'Flexiones en pared', duracion: '3 series', intensidad: 'Alto', frecuencia: '3x semana' },
-      { id: 3, nombre: 'Burpees', duracion: '3 series', intensidad: 'Muy Alto', frecuencia: '2x semana' },
+      { id: 1, nombre: 'Sentadillas', duracion: '3 series x 1 min', series: 3, tiempoSerie: 1, intensidad: 'Alto', frecuencia: '4x semana' },
+      { id: 2, nombre: 'Flexiones en pared', duracion: '3 series x 1.5 min', series: 3, tiempoSerie: 1.5, intensidad: 'Alto', frecuencia: '3x semana' },
+      { id: 3, nombre: 'Burpees', duracion: '3 series x 2 min', series: 3, tiempoSerie: 2, intensidad: 'Muy Alto', frecuencia: '2x semana' },
       { id: 4, nombre: 'Saltar cuerda', duracion: '15 min', intensidad: 'Alto', frecuencia: '3x semana' },
       { id: 5, nombre: 'HIIT', duracion: '20 min', intensidad: 'Muy Alto', frecuencia: '2x semana' },
     ],
+    // Ejercicios de alta intensidad: primeros 3 con series (descanso 10s), últimos 2 continuos
   },
 };
 

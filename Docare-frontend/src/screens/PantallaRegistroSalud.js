@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   Modal,
   Pressable,
+  StatusBar,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,9 +20,11 @@ import { ENFERMEDADES } from '../data/enfermedades_nueva';
 import { diseaseService } from '../services/diseaseService';
 import { obtenerColorEnfermedad } from '../data/coloresEnfermedades';
 import healthDataService from '../services/healthDataService';
+import { useTheme } from '../context/ThemeContext';
 
 export default function PantallaRegistroSalud({ navigation }) {
   const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
   const [enfermedadActual, setEnfermedadActual] = useState(null);
   const [enfermedadesDisponibles, setEnfermedadesDisponibles] = useState([]);
   const [valores, setValores] = useState({});
@@ -504,31 +507,36 @@ export default function PantallaRegistroSalud({ navigation }) {
 
   return (
     <ImageBackground
-      source={require('../../assets/images/background_2.png')}
-      style={estilos.fondo}
+      source={
+        theme.backgroundImage && typeof theme.backgroundImage === 'string'
+          ? { uri: theme.backgroundImage }
+          : theme.backgroundImage || require('../../assets/images/background_2.png')
+      }
+      style={[estilos.fondo, { backgroundColor: theme.primaryColor }]}
       resizeMode="cover"
     >
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <ScrollView
-        contentContainerStyle={[estilos.scrollContenido, { paddingTop: insets.top + 10 }]}
+        contentContainerStyle={[estilos.scrollContenido, { paddingTop: 70 }]}
       >
 
         {/* ======== CARD PRINCIPAL ======== */}
-        <View style={[estilos.card, { borderColor: obtenerColorEnfermedad(enfermedadActual?.id).color }]}>
+        <View style={[estilos.card, { borderColor: obtenerColorEnfermedad(enfermedadActual?.id).color, backgroundColor: theme.cardBackground }]}>
 
           {/* Header centrado */}
           <View style={estilos.headerCentro}>
             <TouchableOpacity style={estilos.areaFlecha} onPress={() => navigation.goBack()}>
-              <MaterialCommunityIcons name="chevron-left" size={28} color="#2563EB" />
+              <MaterialCommunityIcons name="chevron-left" size={28} color={theme.accentColor} />
             </TouchableOpacity>
 
-            <Text style={[estilos.titulo, { color: '#2563EB' }]}>
+            <Text style={[estilos.titulo, { color: theme.accentColor }]}>
               Registrar {enfermedadActual.nombre}
             </Text>
 
             <View style={estilos.areaFlecha} />
           </View>
 
-          <Text style={estilos.subtitulo}>
+          <Text style={[estilos.subtitulo, { color: theme.textColor }]}>
             Completa tus datos de salud del día
           </Text>
 
@@ -562,7 +570,7 @@ export default function PantallaRegistroSalud({ navigation }) {
           {enfermedadActual.campos.map(campo => (
             <View key={campo.id} style={estilos.grupoEntrada}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={[estilos.etiqueta, { color: '#2563EB' }]}>
+                <Text style={[estilos.etiqueta, { color: theme.accentColor }]}>
                   {campo.etiqueta}
                 </Text>
                 {campo.automatico && (
@@ -607,7 +615,7 @@ export default function PantallaRegistroSalud({ navigation }) {
                 <View style={estilos.filaDosInputs}>
                   {campo.campos_internos && campo.campos_internos.map(subCampo => (
                     <View key={subCampo.id} style={estilos.inputMitad}>
-                      <Text style={[estilos.etiquetaPequena, { color: '#2563EB' }]}>
+                      <Text style={[estilos.etiquetaPequena, { color: theme.accentColor }]}>
                         {subCampo.etiqueta}
                       </Text>
                       <TextInput
@@ -668,21 +676,21 @@ export default function PantallaRegistroSalud({ navigation }) {
         </View>
 
         {/* ======== CARD DE CONSEJOS ======== */}
-        <View style={[estilos.cardConsejos, { backgroundColor: '#E0E7FF' }]}>
-          <Text style={[estilos.tituloConsejos, { color: '#1F2937' }]}>
-            Consejos para ti
+        <View style={[estilos.cardConsejos, { backgroundColor: theme.cardBackground }]}>
+          <Text style={[estilos.tituloConsejos, { color: theme.textColor }]}>
+            💡 Consejos para ti
           </Text>
 
           {cargandoConsejos ? (
-            <ActivityIndicator size="small" color="#2563EB" />
+            <ActivityIndicator size="small" color={theme.accentColor} />
           ) : consejos.length > 0 ? (
             consejos.map((c, i) => (
-              <Text key={i} style={estilos.itemConsejo}>
+              <Text key={i} style={[estilos.itemConsejo, { color: theme.textColor }]}>
                 {c.icono ? `${c.icono} ` : '• '}{c.texto}
               </Text>
             ))
           ) : (
-            <Text style={estilos.itemConsejo}>No hay consejos disponibles</Text>
+            <Text style={[estilos.itemConsejo, { color: theme.textColor }]}>No hay consejos disponibles</Text>
           )}
         </View>
 

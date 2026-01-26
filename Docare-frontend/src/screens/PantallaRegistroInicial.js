@@ -16,6 +16,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import authService from '../services/authService';
 import { diseaseService } from '../services/diseaseService';
+import { themesService } from '../services/themesService';
 
 export default function PantallaRegistroInicial({ navigation }) {
 
@@ -167,6 +168,9 @@ export default function PantallaRegistroInicial({ navigation }) {
 
       // Guardar enfermedades seleccionadas
       await authService.updateEnfermedades(enfermedadesSeleccionadas);
+
+      // Inicializar tema al registrarse
+      await themesService.initializeDefaultTheme();
 
       // Ir directo a Inicio
       navigation.reset({

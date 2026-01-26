@@ -10,12 +10,16 @@ import {
   TextInput,
   Alert,
   ImageBackground,
+  StatusBar,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import * as Notifications from "expo-notifications";
 import authService from "../services/authService";
+import { useTheme } from "../context/ThemeContext";
 
 
 Notifications.setNotificationHandler({
@@ -27,6 +31,7 @@ Notifications.setNotificationHandler({
 });
 
 export default function PantallaPerfil({ navigation }) {
+  const { theme } = useTheme();
   const [fotoPerfil, setFotoPerfil] = useState(null);
   const [modoEditar, setModoEditar] = useState(false);
   const [modalSeleccionFoto, setModalSeleccionFoto] = useState(false);
@@ -254,130 +259,163 @@ export default function PantallaPerfil({ navigation }) {
 
   return (
     <ImageBackground
-      source={require("../../assets/images/background_2.png")}
+      source={
+        theme.backgroundImage && typeof theme.backgroundImage === 'string'
+          ? { uri: theme.backgroundImage }
+          : theme.backgroundImage || require("../../assets/images/background_2.png")
+      }
       style={estilos.fondo}
       resizeMode="cover"
     >
-      <ScrollView contentContainerStyle={estilos.scroll}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <KeyboardAvoidingView 
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+      >
+        <ScrollView 
+          contentContainerStyle={estilos.scroll}
+          keyboardShouldPersistTaps="handled"
+          bounces={false}
+        >
 
-        <View style={estilos.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <MaterialCommunityIcons name="chevron-left" size={28} color="#2563EB" />
-          </TouchableOpacity>
+        {/* CARD PRINCIPAL */}
+        <View style={[estilos.cardPrincipal, { backgroundColor: theme.primaryColor, elevation: 10, marginTop: modoEditar ? 60 : 'auto' }]}>
+          
+          {/* Header con back, título, y botones */}
+          <View style={[estilos.headerCard, { borderBottomColor: theme.accentColor }]}>
+            <TouchableOpacity onPress={() => navigation.goBack()}>
+              <MaterialCommunityIcons name="chevron-left" size={28} color={theme.accentColor} />
+            </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => setModoEditar(!modoEditar)}>
-            <MaterialCommunityIcons 
-              name={modoEditar ? "check" : "pencil"} 
-              size={24} 
-              color="#2563EB" 
-            />
-          </TouchableOpacity>
-        </View>
+            <Text style={[estilos.tituloCard, { color: theme.textColor }]}>Datos personales</Text>
 
-        <View style={estilos.card}>
-          <Text style={estilos.tituloCard}>Datos personales</Text>
-          <TouchableOpacity onPress={seleccionarFoto} style={estilos.boxFoto}>
-            {fotoPerfil ? (
-              <Image source={{ uri: fotoPerfil }} style={estilos.foto} />
-            ) : (
-              <View style={estilos.fotoPlaceholder}>
-                <Text style={estilos.iconoFoto}>👤</Text>
-              </View>
-            )}
+            <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+              <TouchableOpacity onPress={() => navigation.navigate('Personalizacion')}>
+                <MaterialCommunityIcons name="palette" size={24} color={theme.accentColor} />
+              </TouchableOpacity>
 
-            {modoEditar && (
-              <View style={estilos.overlayEditarTotal}>
-                <Image
-                  source={require("../../assets/images/camara.png")}
-                  style={estilos.iconoCamaraGrande}
+              <TouchableOpacity onPress={() => setModoEditar(!modoEditar)}>
+                <MaterialCommunityIcons 
+                  name={modoEditar ? "check-circle" : "pencil"} 
+                  size={24} 
+                  color={theme.accentColor}
                 />
-
-              </View>
-            )}
-          </TouchableOpacity>
-
-          <View style={estilos.grid}>
-            <View style={estilos.columna}>
-              <ItemCampo
-                titulo="Nombre"
-                valor={datos.nombre}
-                editable={modoEditar}
-                onChange={(v) => actualizarCampo("nombre", v)}
-              />
-              <ItemCampo
-                titulo="Fecha de nacimiento"
-                valor={datos.fecha_nacimiento}
-                editable={modoEditar}
-                onChange={(v) => actualizarCampo("fecha_nacimiento", v)}
-              />
-              <ItemCampo
-                titulo="Altura (cm)"
-                valor={String(datos.altura)}
-                editable={modoEditar}
-                onChange={(v) => actualizarCampo("altura", v)}
-              />
-            </View>
-
-            <View style={estilos.columna}>
-              <ItemCampo
-                titulo="Apellido"
-                valor={datos.apellido}
-                editable={modoEditar}
-                onChange={(v) => actualizarCampo("apellido", v)}
-              />
-              <ItemCampo
-                titulo="Edad"
-                valor={String(calcularEdad(datos.fecha_nacimiento))}
-                editable={false}
-              />
-              <ItemCampo
-                titulo="Peso (kg)"
-                valor={String(datos.peso)}
-                editable={modoEditar}
-                onChange={(v) => actualizarCampo("peso", v)}
-              />
+              </TouchableOpacity>
             </View>
           </View>
 
-          <ItemCampo
-            titulo="Email"
-            valor={datos.email}
-            editable={false}
-          />
-
-          <ItemCampo
-            titulo="Sexo"
-            valor={datos.sexo}
-            editable={modoEditar}
-            onChange={(v) => actualizarCampo("sexo", v)}
-          />
-
-          {modoEditar && (
-            <TouchableOpacity style={estilos.botonGuardar} onPress={guardarCambios}>
-              <Text style={estilos.botonTexto}>Guardar cambios</Text>
+          {/* Contenido */}
+          <View style={{ paddingHorizontal: 20, paddingVertical: 20 }}>
+            
+            {/* Foto de perfil */}
+            <TouchableOpacity onPress={seleccionarFoto} style={estilos.boxFoto}>
+              {fotoPerfil ? (
+                <Image source={{ uri: fotoPerfil }} style={estilos.foto} />
+              ) : (
+                <View style={estilos.fotoPlaceholder}>
+                  <MaterialCommunityIcons name="account-circle" size={70} color={theme.accentColor} />
+                </View>
+              )}
+              {modoEditar && (
+                <View style={estilos.overlayEditarTotal}>
+                  <MaterialCommunityIcons name="camera-plus" size={32} color="#fff" />
+                </View>
+              )}
             </TouchableOpacity>
-          )}
-          <TouchableOpacity style={estilos.botonProbar} onPress={probarNotificacion}>
-            <Text style={estilos.botonProbarTexto}>Probar notificación</Text>
-          </TouchableOpacity>
 
-          <TouchableOpacity 
-            style={estilos.botonGestionarEnfermedades}
-            onPress={() => navigation.navigate('SeleccionEnfermedad', {
-              esAnadir: true,
-              enfermedadesActuales: enfermedadesUsuario
-            })}
-          >
-            <Text style={estilos.botonGestionarEnfermedadesTexto}>
-              ➕ Gestionar Enfermedades ({enfermedadesUsuario.length})
-            </Text>
-          </TouchableOpacity>
+            {/* Grid de datos */}
+            <View style={estilos.grid}>
+              <View style={estilos.columna}>
+                <ItemCampo 
+                  titulo="Nombre" 
+                  valor={datos.nombre} 
+                  editable={modoEditar}
+                  onChange={(text) => setDatos({...datos, nombre: text})}
+                />
+              </View>
+              <View style={estilos.columna}>
+                <ItemCampo 
+                  titulo="Apellido" 
+                  valor={datos.apellido}
+                  editable={modoEditar}
+                  onChange={(text) => setDatos({...datos, apellido: text})}
+                />
+              </View>
+            </View>
 
-          <TouchableOpacity style={estilos.botonCerrarSesion} onPress={cerrarSesion}>
-            <Text style={estilos.botonCerrarSesionTexto}>Cerrar sesión</Text>
-          </TouchableOpacity>
+            <View style={estilos.grid}>
+              <View style={estilos.columna}>
+                <ItemCampo 
+                  titulo="Fecha de nacimiento" 
+                  valor={datos.fecha_nacimiento}
+                  editable={modoEditar}
+                  onChange={(text) => setDatos({...datos, fecha_nacimiento: text})}
+                />
+              </View>
+              <View style={estilos.columna}>
+                <ItemCampo 
+                  titulo="Edad" 
+                  valor={calcularEdad(datos.fecha_nacimiento).toString()}
+                  editable={false}
+                />
+              </View>
+            </View>
 
+            <View style={estilos.grid}>
+              <View style={estilos.columna}>
+                <ItemCampo 
+                  titulo="Altura (cm)" 
+                  valor={datos.altura}
+                  editable={modoEditar}
+                  onChange={(text) => setDatos({...datos, altura: text})}
+                />
+              </View>
+              <View style={estilos.columna}>
+                <ItemCampo 
+                  titulo="Peso (kg)" 
+                  valor={datos.peso}
+                  editable={modoEditar}
+                  onChange={(text) => setDatos({...datos, peso: text})}
+                />
+              </View>
+            </View>
+
+            <ItemCampo 
+              titulo="Email" 
+              valor={datos.email}
+              editable={false}
+            />
+
+            <ItemCampo 
+              titulo="Sexo" 
+              valor={datos.sexo}
+              editable={modoEditar}
+              onChange={(text) => setDatos({...datos, sexo: text})}
+            />
+
+            {modoEditar && (
+              <TouchableOpacity style={[estilos.botonGuardar, { backgroundColor: theme.accentColor }]} onPress={guardarCambios}>
+                <Text style={estilos.botonTexto}>Guardar cambios</Text>
+              </TouchableOpacity>
+            )}
+
+            {/* Botones de acción */}
+            <TouchableOpacity style={[estilos.boton, { backgroundColor: theme.accentColor }]} onPress={probarNotificacion}>
+              <Text style={[estilos.botonTexto, { color: '#FFFFFF' }]}>Probar notificación</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={[estilos.boton, { backgroundColor: theme.secondaryColor }]} onPress={() => navigation.navigate('SeleccionEnfermedad', { esAnadir: true, enfermedadesActuales: enfermedadesUsuario })}>
+              <Text style={[estilos.botonTexto, { color: '#FFFFFF' }]}>➕ Gestionar Enfermedades ({enfermedadesUsuario.length})</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={[estilos.boton, { backgroundColor: theme.secondaryColor }]} onPress={cerrarSesion}>
+              <Text style={[estilos.botonTexto, { color: '#FFFFFF' }]}>Cerrar sesión</Text>
+            </TouchableOpacity>
+
+          </View>
         </View>
+
+        <View style={{ height: 40 }} />
 
         <Modal visible={mostrarFotoCompleta} transparent>
           <View style={estilos.modalFondo}>
@@ -422,8 +460,8 @@ export default function PantallaPerfil({ navigation }) {
           </View>
         </Modal>
 
-
       </ScrollView>
+      </KeyboardAvoidingView>
     </ImageBackground>
   );
 
@@ -431,16 +469,17 @@ export default function PantallaPerfil({ navigation }) {
   function ItemCampo({ titulo, valor, editable, onChange }) {
     return (
       <View style={{ marginBottom: 15 }}>
-        <Text style={estilos.etiqueta}>{titulo}</Text>
+        <Text style={[estilos.etiqueta, { color: theme.textColor }]}>{titulo}</Text>
 
         {editable ? (
           <TextInput
-            style={estilos.input}
+            style={[estilos.input, { color: theme.textColor, borderColor: theme.accentColor, backgroundColor: theme.primaryColor, borderWidth: 1 }]}
             value={String(valor)}
             onChangeText={onChange}
+            placeholderTextColor={theme.textColor + '66'}
           />
         ) : (
-          <Text style={estilos.valor}>{valor}</Text>
+          <Text style={[estilos.valor, { color: theme.textColor }]}>{valor}</Text>
         )}
       </View>
     );
@@ -449,39 +488,42 @@ export default function PantallaPerfil({ navigation }) {
 
 const estilos = StyleSheet.create({
   fondo: { flex: 1 },
-  scroll: { padding: 20, paddingBottom: 60 },
+  scroll: { 
+    padding: 15, 
+    paddingBottom: 60, 
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: '100%',
+  },
 
-  header: {
+  // CARD PRINCIPAL
+  cardPrincipal: {
+    width: '100%',
+    maxWidth: 380,
+    marginHorizontal: 'auto',
+    marginVertical: 'auto',
+    borderRadius: 25,
+    overflow: 'hidden',
+  },
+
+  // HEADER
+  headerCard: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginTop: 40,
-    marginBottom: 20,
-  },
-  flecha: {
-    fontSize: 32,
-    fontWeight: "700",
-    color: "#1E90FF",
-  },
-  editar: {
-    fontSize: 28,
-    color: "#1E90FF",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 2,
   },
 
-  card: {
-    backgroundColor: "#FFF",
-    padding: 20,
-    borderRadius: 25,
-    elevation: 6,
-    marginBottom: 25,
-  },
   tituloCard: {
-    textAlign: "center",
     fontSize: 18,
     fontWeight: "700",
-    color: "#1E90FF",
-    marginBottom: 15,
+    flex: 1,
+    textAlign: "center",
   },
 
+  // FOTO
   boxFoto: {
     width: 120,
     height: 120,
@@ -491,7 +533,9 @@ const estilos = StyleSheet.create({
     backgroundColor: "#EAF3FF",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 22,
+    marginBottom: 18,
+    marginTop: 12,
+    position: 'relative',
   },
   foto: { width: "100%", height: "100%" },
   fotoPlaceholder: {
@@ -504,37 +548,33 @@ const estilos = StyleSheet.create({
 
   overlayEditarTotal: {
     position: "absolute",
-    backgroundColor: "rgba(0,0,0,0.55)",
+    backgroundColor: "rgba(0,0,0,0.5)",
     width: "100%",
     height: "100%",
     justifyContent: "center",
     alignItems: "center",
-  },
-  iconoCamaraGrande: {
-    width: 50,
-    height: 50,
-    tintColor: "#fff",
-    opacity: 0.9,
+    borderRadius: 60,
   },
 
+  // GRID Y CAMPOS
   grid: {
     flexDirection: "row",
     justifyContent: "space-between",
-    gap: 15,
+    gap: 12,
+    marginBottom: 12,
   },
   columna: {
     flex: 1,
   },
 
   etiqueta: {
-    fontSize: 13,
-    color: "#666",
-    marginBottom: 4,
+    fontSize: 12,
+    fontWeight: "600",
+    marginBottom: 5,
   },
   valor: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "600",
-    color: "#222",
   },
   input: {
     borderWidth: 1,
@@ -542,22 +582,33 @@ const estilos = StyleSheet.create({
     backgroundColor: "#F1F6FF",
     padding: 8,
     borderRadius: 10,
-    fontSize: 16,
+    fontSize: 15,
+  },
+
+  // BOTONES
+  boton: {
+    paddingVertical: 13,
+    borderRadius: 12,
+    marginTop: 10,
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   botonGuardar: {
-    backgroundColor: "#1E90FF",
-    paddingVertical: 14,
+    paddingVertical: 12,
     borderRadius: 12,
-    marginTop: 10,
-  },
-  botonTexto: {
-    color: "#fff",
-    fontWeight: "700",
-    textAlign: "center",
-    fontSize: 16,
+    marginVertical: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
 
+  botonTexto: {
+    fontWeight: "700",
+    textAlign: "center",
+    fontSize: 15,
+  },
+
+  // MODALES
   modalFondo: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.9)",
@@ -625,36 +676,6 @@ const estilos = StyleSheet.create({
     fontWeight: "600",
   },
 
-  botonCerrarSesion: {
-    backgroundColor: "#EF4444",
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 16,
-  },
-
-  botonCerrarSesionTexto: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#FFFFFF",
-  },
-
-  botonGestionarEnfermedades: {
-    backgroundColor: "#8B5CF6",
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 12,
-  },
-
-  botonGestionarEnfermedadesTexto: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#FFFFFF",
-  },
-
   modalCerrar: {
     position: "absolute",
     top: 40,
@@ -663,20 +684,6 @@ const estilos = StyleSheet.create({
   modalCerrarTexto: {
     color: "#fff",
     fontSize: 18,
-  },
-
-  botonProbar: {
-    backgroundColor: "#1E90FF",
-    paddingVertical: 14,
-    borderRadius: 12,
-    marginTop: 10,
-    marginBottom: 15,
-  },
-  botonProbarTexto: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "700",
-    textAlign: "center",
   },
 
   fotoCompleta: {

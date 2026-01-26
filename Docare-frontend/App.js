@@ -4,6 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import PantallaWelcome from './src/screens/PantallaWelcome';
 import PantallaRegistroInicial from './src/screens/PantallaRegistroInicial';
 import PantallaLogin from './src/screens/PantallaLogin';
@@ -12,6 +13,7 @@ import PantallaInicio from './src/screens/PantallaInicio';
 import PantallaPerfil from './src/screens/PantallaPerfil';
 import PantallaRegistroSalud from './src/screens/PantallaRegistroSalud';
 import PantallaEjercicios from './src/screens/PantallaEjercicios';
+import PantallaPersonalizacion from './src/screens/PantallaPersonalizacion';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -53,21 +55,33 @@ function PerfilStack() {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="PerfilMain" component={PantallaPerfil} />
       <Stack.Screen name="SeleccionEnfermedad" component={PantallaSeleccionEnfermedad} />
+      <Stack.Screen name="Personalizacion" component={PantallaPersonalizacion} />
+    </Stack.Navigator>
+  );
+}
+
+// Stack para Personalización
+function PersonalizacionStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="PersonalizacionMain" component={PantallaPersonalizacion} />
     </Stack.Navigator>
   );
 }
 
 // Navegador de pestañas para pantallas principales
 function MainTabs() {
+  const { theme } = useTheme();
+  
   return (
     <Tab.Navigator
-      screenOptions={{
+      screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: '#0066CC',
-        tabBarInactiveTintColor: '#9CA3AF',
+        tabBarActiveTintColor: theme.accentColor,
+        tabBarInactiveTintColor: theme.textColor + '66',
         tabBarStyle: {
-          backgroundColor: '#FFFFFF',
-          borderTopColor: '#E5E7EB',
+          backgroundColor: theme.primaryColor,
+          borderTopColor: theme.accentColor + '33',
           borderTopWidth: 1,
           paddingBottom: 5,
           paddingTop: 5,
@@ -78,7 +92,24 @@ function MainTabs() {
           fontWeight: '500',
           marginBottom: 2,
         },
-      }}
+        unmountOnBlur: true,
+      })}
+      listeners={({ navigation }) => ({
+        tabPress: (e) => {
+          const state = navigation.getState();
+          const route = e.target.split('-')[0];
+          
+          // Encontrar el stack actual del tab
+          const tabState = state.routes.find(r => r.name === route)?.state;
+          
+          // Si el stack tiene más de una pantalla, resetéalo a la principal
+          if (tabState && tabState.routes.length > 1) {
+            navigation.navigate(route, {
+              screen: route === 'Inicio' ? 'InicioMain' : route === 'Ejercicios' ? 'EjerciciosMain' : 'PerfilMain'
+            });
+          }
+        }
+      })}
     >
       <Tab.Screen
         name="Inicio"
@@ -116,12 +147,25 @@ function MainTabs() {
 
 export default function App() {
   return (
-    <NavigationContainer>
-      <StatusBar backgroundColor="#FFF" barStyle="dark-content" />
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="Auth" component={AuthStack} />
-        <Stack.Screen name="Main" component={MainTabs} />
-      </Stack.Navigator>
-    </NavigationContainer>
+    <ThemeProvider>
+      <StatusBarDinamica />
+      <NavigationContainer>
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="Auth" component={AuthStack} />
+          <Stack.Screen name="Main" component={MainTabs} />
+        </Stack.Navigator>
+      </NavigationContainer>
+    </ThemeProvider>
+  );
+}
+
+function StatusBarDinamica() {
+  const { theme } = useTheme();
+  return (
+    <StatusBar 
+      barStyle={theme.id === 'principal' ? 'dark-content' : 'light-content'}
+      backgroundColor="transparent"
+      translucent
+    />
   );
 }

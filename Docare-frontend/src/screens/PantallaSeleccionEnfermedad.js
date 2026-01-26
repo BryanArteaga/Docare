@@ -9,11 +9,14 @@ import {
   Alert,
   ActivityIndicator,
 } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import authService from '../services/authService';
 import { diseaseService } from '../services/diseaseService';
+import { useTheme } from '../context/ThemeContext';
 
 export default function PantallaSeleccionEnfermedad({ navigation, route }) {
 
+  const { theme } = useTheme();
   const [cargando, setCargando] = useState(false);
   const [enfermedades, setEnfermedades] = useState([]);
   const [cargandoEnfermedades, setCargandoEnfermedades] = useState(true);
@@ -22,11 +25,16 @@ export default function PantallaSeleccionEnfermedad({ navigation, route }) {
   // Si viene de "añadir más" (en perfil), cargamos las ya seleccionadas
   const esAnadir = route?.params?.esAnadir || false;
   const enfermedadesActuales = route?.params?.enfermedadesActuales || [];
+  const enfermedadActual = enfermedadesActuales[0]; // La primera es la actual
 
   useEffect(() => {
     cargarEnfermedades();
     if (esAnadir && enfermedadesActuales.length > 0) {
+      // Modo añadir: seleccionar todas las actuales
       setSeleccionadas(enfermedadesActuales);
+    } else if (!esAnadir && enfermedadActual) {
+      // Modo cambiar: seleccionar solo la actual
+      setSeleccionadas([enfermedadActual]);
     }
   }, []);
 
@@ -60,11 +68,19 @@ export default function PantallaSeleccionEnfermedad({ navigation, route }) {
   };
 
   const toggleSeleccion = (id) => {
-    setSeleccionadas(prev => 
-      prev.includes(id) 
-        ? prev.filter(item => item !== id)
-        : [...prev, id]
-    );
+    if (!esAnadir) {
+      // Modo cambiar: solo permite 1 selección
+      setSeleccionadas(prev => 
+        prev.includes(id) ? [] : [id]
+      );
+    } else {
+      // Modo añadir: permite múltiples selecciones
+      setSeleccionadas(prev => 
+        prev.includes(id) 
+          ? prev.filter(item => item !== id)
+          : [...prev, id]
+      );
+    }
   };
 
   const manejarConfirmar = async () => {
@@ -109,32 +125,36 @@ export default function PantallaSeleccionEnfermedad({ navigation, route }) {
 
   return (
     <ImageBackground
-      source={require('../../assets/images/background_1.png')}
-      style={estilos.fondo}
+      source={
+        theme.backgroundImage && typeof theme.backgroundImage === 'string'
+          ? { uri: theme.backgroundImage }
+          : theme.backgroundImage || require('../../assets/images/background_1.png')
+      }
+      style={[estilos.fondo, { backgroundColor: theme.primaryColor }]}
       resizeMode="cover"
     >
       <ScrollView contentContainerStyle={estilos.scrollContenido}>
 
-        <View style={estilos.card}>
+        <View style={[estilos.card, { backgroundColor: theme.primaryColor }]}>
           <TouchableOpacity
             style={estilos.botonAtras}
             onPress={() => navigation.goBack()}
             activeOpacity={0.7}
             disabled={cargando}
           >
-            <Text style={estilos.textoAtras}>←</Text>
+            <MaterialCommunityIcons name="chevron-left" size={28} color={theme.accentColor} />
           </TouchableOpacity>
 
-          <Text style={estilos.titulo}>Selecciona tus condiciones</Text>
-          <Text style={estilos.subtitulo}>
+          <Text style={[estilos.titulo, { color: theme.textColor }]}>Selecciona tus condiciones</Text>
+          <Text style={[estilos.subtitulo, { color: theme.textColor }]}>
             {esAnadir 
               ? 'Elige las condiciones adicionales a monitorear' 
-              : 'Selecciona mínimo 1 (puedes elegir todas)'}
+              : 'Selecciona la enfermedad que deseas monitorear actualmente'}
           </Text>
 
           <View style={estilos.listaEnfermedades}>
             {cargandoEnfermedades ? (
-              <ActivityIndicator color="#2563EB" size="large" style={{ marginVertical: 40 }} />
+              <ActivityIndicator color={theme.accentColor} size="large" style={{ marginVertical: 40 }} />
             ) : (
               enfermedades.map((item) => {
                 const estaSeleccionada = seleccionadas.includes(item.id);
@@ -144,8 +164,9 @@ export default function PantallaSeleccionEnfermedad({ navigation, route }) {
                     style={[
                       estilos.cardEnfermedad, 
                       { 
-                        borderColor: estaSeleccionada ? item.color : '#D1D5DB',
-                        backgroundColor: estaSeleccionada ? item.colorClaro : '#F9FAFB'
+                        borderColor: estaSeleccionada ? item.color : (item.id === enfermedadActual ? item.color : '#D1D5DB'),
+                        backgroundColor: estaSeleccionada ? item.colorClaro : (item.id === enfermedadActual ? item.colorClaro : '#F9FAFB'),
+                        borderWidth: item.id === enfermedadActual ? 2 : 1
                       }
                     ]}
                     activeOpacity={0.8}
@@ -153,9 +174,14 @@ export default function PantallaSeleccionEnfermedad({ navigation, route }) {
                     disabled={cargando}
                   >
                     <View style={{ flex: 1 }}>
-                      <Text style={[estilos.nombre, { color: item.colorOscuro }]}>
-                        {item.nombre}
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Text style={[estilos.nombre, { color: item.colorOscuro }]}>
+                          {item.nombre}
+                        </Text>
+                        {item.id === enfermedadActual && (
+                          <Text style={[estilos.badgeActual, { backgroundColor: item.color }]}>EN USO</Text>
+                        )}
+                      </View>
 
                       <Text style={estilos.descripcion}>{item.descripcion}</Text>
                     </View>
@@ -180,7 +206,7 @@ export default function PantallaSeleccionEnfermedad({ navigation, route }) {
           </View>
 
           <TouchableOpacity
-            style={[estilos.botonConfirmar, { opacity: seleccionadas.length === 0 ? 0.5 : 1 }]}
+            style={[estilos.botonConfirmar, { backgroundColor: theme.accentColor, opacity: seleccionadas.length === 0 ? 0.5 : 1 }]}
             onPress={manejarConfirmar}
             disabled={cargando || seleccionadas.length === 0}
             activeOpacity={0.8}
@@ -237,11 +263,6 @@ const estilos = StyleSheet.create({
     left: 20,
     zIndex: 10,
   },
-  textoAtras: {
-    fontSize: 32,
-    color: '#2563EB',
-    fontWeight: '700',
-  },
 
   titulo: {
     fontSize: 26,
@@ -295,6 +316,15 @@ const estilos = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: 12,
+  },
+
+  badgeActual: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    color: '#FFF',
+    fontSize: 11,
+    fontWeight: '700',
   },
 
   botonConfirmar: {

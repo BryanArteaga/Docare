@@ -41,9 +41,9 @@ class DiseaseSeeder extends Seeder
 
         $colesterolExercises = [
             ['name' => 'Caminar', 'duration' => '30 min', 'intensity' => 'Moderado', 'frequency' => 'Diario', 'order' => 1],
-            ['name' => 'Nadar', 'duration' => '45 min', 'intensity' => 'Moderado-Alto', 'frequency' => '3x semana', 'order' => 2],
-            ['name' => 'Ciclismo', 'duration' => '40 min', 'intensity' => 'Moderado', 'frequency' => '4x semana', 'order' => 3],
-            ['name' => 'Trote ligero', 'duration' => '30 min', 'intensity' => 'Moderado-Alto', 'frequency' => '3x semana', 'order' => 4],
+            ['name' => 'Nadar', 'duration' => '3 series x 15 min', 'intensity' => 'Moderado-Alto', 'frequency' => '3x semana', 'order' => 2, 'series' => 3, 'tiempo_serie' => 15.0],
+            ['name' => 'Ciclismo', 'duration' => '4 series x 10 min', 'intensity' => 'Moderado', 'frequency' => '4x semana', 'order' => 3, 'series' => 4, 'tiempo_serie' => 10.0],
+            ['name' => 'Trote ligero', 'duration' => '3 series x 10 min', 'intensity' => 'Moderado-Alto', 'frequency' => '3x semana', 'order' => 4, 'series' => 3, 'tiempo_serie' => 10.0],
         ];
 
         foreach ($colesterolExercises as $exercise) {
@@ -90,10 +90,10 @@ class DiseaseSeeder extends Seeder
         }
 
         $hipertensionExercises = [
-            ['name' => 'Yoga', 'duration' => '45 min', 'intensity' => 'Bajo', 'frequency' => '5x semana', 'order' => 1],
-            ['name' => 'Meditación', 'duration' => '15 min', 'intensity' => 'Bajo', 'frequency' => 'Diario', 'order' => 2],
-            ['name' => 'Caminar al aire libre', 'duration' => '45 min', 'intensity' => 'Bajo', 'frequency' => 'Diario', 'order' => 3],
-            ['name' => 'Tai Chi', 'duration' => '30 min', 'intensity' => 'Bajo', 'frequency' => '3x semana', 'order' => 4],
+            ['name' => 'Yoga', 'duration' => '3 series x 15 min', 'intensity' => 'Bajo', 'frequency' => '5x semana', 'order' => 1, 'series' => 3, 'tiempo_serie' => 15.0],
+            ['name' => 'Meditación', 'duration' => '3 series x 5 min', 'intensity' => 'Bajo', 'frequency' => 'Diario', 'order' => 2, 'series' => 3, 'tiempo_serie' => 5.0],
+            ['name' => 'Caminar al aire libre', 'duration' => '3 series x 15 min', 'intensity' => 'Bajo', 'frequency' => 'Diario', 'order' => 3, 'series' => 3, 'tiempo_serie' => 15.0],
+            ['name' => 'Tai Chi', 'duration' => '3 series x 10 min', 'intensity' => 'Bajo', 'frequency' => '3x semana', 'order' => 4, 'series' => 3, 'tiempo_serie' => 10.0],
         ];
 
         foreach ($hipertensionExercises as $exercise) {
@@ -141,9 +141,9 @@ class DiseaseSeeder extends Seeder
 
         $diabetesExercises = [
             ['name' => 'Caminar después de comer', 'duration' => '15 min', 'intensity' => 'Bajo', 'frequency' => 'Diario', 'order' => 1],
-            ['name' => 'Pilates', 'duration' => '30 min', 'intensity' => 'Moderado', 'frequency' => '3x semana', 'order' => 2],
-            ['name' => 'Entrenamiento de resistencia', 'duration' => '30 min', 'intensity' => 'Moderado', 'frequency' => '2x semana', 'order' => 3],
-            ['name' => 'Natación', 'duration' => '30 min', 'intensity' => 'Moderado', 'frequency' => '2x semana', 'order' => 4],
+            ['name' => 'Pilates', 'duration' => '3 series x 10 min', 'intensity' => 'Moderado', 'frequency' => '3x semana', 'order' => 2, 'series' => 3, 'tiempo_serie' => 10.0],
+            ['name' => 'Entrenamiento de resistencia', 'duration' => '4 series x 7.5 min', 'intensity' => 'Moderado', 'frequency' => '2x semana', 'order' => 3, 'series' => 4, 'tiempo_serie' => 7.5],
+            ['name' => 'Natación', 'duration' => '3 series x 10 min', 'intensity' => 'Moderado', 'frequency' => '2x semana', 'order' => 4, 'series' => 3, 'tiempo_serie' => 10.0],
         ];
 
         foreach ($diabetesExercises as $exercise) {
@@ -191,12 +191,14 @@ class DiseaseSeeder extends Seeder
         }
 
         $sobrepesoExercises = [
-            ['name' => 'Sentadillas', 'duration' => '3 series', 'intensity' => 'Alto', 'frequency' => '4x semana', 'order' => 1],
-            ['name' => 'Flexiones en pared', 'duration' => '3 series', 'intensity' => 'Alto', 'frequency' => '3x semana', 'order' => 2],
-            ['name' => 'Burpees', 'duration' => '3 series', 'intensity' => 'Muy Alto', 'frequency' => '2x semana', 'order' => 3],
+            ['name' => 'Sentadillas', 'duration' => '3 series x 1 min', 'intensity' => 'Alto', 'frequency' => '4x semana', 'order' => 1, 'series' => 3, 'tiempo_serie' => 1.0],
+            ['name' => 'Flexiones en pared', 'duration' => '3 series x 1.5 min', 'intensity' => 'Alto', 'frequency' => '3x semana', 'order' => 2, 'series' => 3, 'tiempo_serie' => 1.5],
+            ['name' => 'Burpees', 'duration' => '3 series x 2 min', 'intensity' => 'Muy Alto', 'frequency' => '2x semana', 'order' => 3, 'series' => 3, 'tiempo_serie' => 2.0],
             ['name' => 'Saltar cuerda', 'duration' => '15 min', 'intensity' => 'Alto', 'frequency' => '3x semana', 'order' => 4],
             ['name' => 'HIIT', 'duration' => '20 min', 'intensity' => 'Muy Alto', 'frequency' => '2x semana', 'order' => 5],
         ];
+        
+        // Ejercicios de alta intensidad: primeros 3 con series (descanso 10s), últimos 2 continuos
 
         foreach ($sobrepesoExercises as $exercise) {
             $sobrepeso->exercises()->create($exercise);

@@ -29,14 +29,21 @@ class UserController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        // Log para debug
         \Log::info('Datos de registro recibidos:', $request->all());
+
+        // Hash de la contraseña
+        $hashedPassword = Hash::make($request->password);
+        
+        \Log::info('Contraseña hasheada:', [
+            'original' => $request->password,
+            'hash' => substr($hashedPassword, 0, 20) . '...'
+        ]);
 
         $user = User::create([
             'nombre' => $request->nombre,
             'apellido' => $request->apellido,
             'email' => $request->email,
-            'password' => Hash::make($request->password),
+            'password' => $hashedPassword,
             'fecha_nacimiento' => $request->fecha_nacimiento,
             'peso' => $request->peso,
             'altura' => $request->altura,
@@ -129,8 +136,14 @@ class UserController extends Controller
             return response()->json(['message' => 'Credenciales incorrectas'], 401);
         }
 
+        \Log::info('Usuario encontrado, verificando contraseña:', [
+            'email' => $request->email,
+            'password_ingresada' => $request->password,
+            'password_hash' => substr($user->password, 0, 20) . '...'
+        ]);
+
         if (!Hash::check($request->password, $user->password)) {
-            \Log::warning('Contraseña incorrecta:', ['email' => $request->email]);
+            \Log::warning('Contraseña incorrecta para:', ['email' => $request->email]);
             return response()->json(['message' => 'Credenciales incorrectas'], 401);
         }
 
