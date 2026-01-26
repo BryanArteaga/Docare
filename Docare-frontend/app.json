@@ -30,6 +30,9 @@
       "eas": {
         "projectId": "8c2eb987-272f-4a9e-b97a-b91b39661008"
       }
+    },
+    "cli": {
+      "appVersionSource": "remote"
     }
   }
 }
