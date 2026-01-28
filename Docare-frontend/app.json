@@ -1,14 +1,14 @@
 {
   "expo": {
-    "name": "Docare",
-    "slug": "docare",
+    "name": "DocCare",
+    "slug": "docCare",
     "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon_medico.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/icon_medico.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
     },
