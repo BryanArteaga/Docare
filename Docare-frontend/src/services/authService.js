@@ -1,9 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import apiConfig from '../config/apiConfig';
 
-// Cambia esto por la URL de tu servidor backend
-// Para emulador Android usa: 10.0.2.2:8000
-// Para dispositivo físico o web usa: Tu IP local (ej: 192.168.0.190:8000)
-const API_BASE_URL = 'http://192.168.0.190:8000/api';
+const API_BASE_URL = apiConfig.API_BASE_URL;
 
 /**
  * Realizar una solicitud HTTP con manejo de tokens

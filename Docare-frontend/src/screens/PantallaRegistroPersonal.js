@@ -100,11 +100,7 @@ export default function PantallaRegistroPersonal({ navigation }) {
         sexo,
       };
 
-      const respuesta = await authService.register(datosPaciente);
-      
-      console.log('=== REGISTRO EXITOSO ===');
-      console.log(`Token generado: ${respuesta.token}`);
-      console.log('=======================');
+      await authService.register(datosPaciente);
 
       // Limpiar datos temporales
       await AsyncStorage.removeItem('registroTemporal');

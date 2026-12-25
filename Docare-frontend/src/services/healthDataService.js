@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import apiConfig from '../config/apiConfig';
 
-const API_BASE_URL = 'http://192.168.0.190:8000/api';
+const API_BASE_URL = apiConfig.API_BASE_URL;
 
 /**
  * Realizar una solicitud HTTP sin token

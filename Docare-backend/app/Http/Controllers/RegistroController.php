@@ -12,24 +12,21 @@ class RegistroController extends Controller
      */
     public function store(Request $request)
     {
-        try {
-            $validated = $request->validate([
-                'enfermedad' => 'required|string',
-                'valores' => 'required|array',
-                'fecha' => 'required|string',
-            ]);
+        $validated = $request->validate([
+            'enfermedad' => 'required|string',
+            'valores' => 'required|array',
+            'fecha' => 'required|string',
+        ]);
 
-            // Convertir fecha ISO a UTC DateTime
+        try {
             try {
                 $fecha = new \DateTime($validated['fecha'], new \DateTimeZone('UTC'));
                 $fecha = $fecha->format('Y-m-d H:i:s');
             } catch (\Exception $e) {
-                // Si falla, usar la fecha/hora actual del servidor
                 $fecha = now()->toDateTimeString();
             }
 
-            // Guardar el registro en la base de datos con fecha en UTC
-            $registro = DB::table('registros')->insert([
+            DB::table('registros')->insert([
                 'user_id' => auth()->id(),
                 'enfermedad' => $validated['enfermedad'],
                 'valores' => json_encode($validated['valores']),
@@ -43,9 +40,10 @@ class RegistroController extends Controller
                 'registro' => $validated,
             ], 201);
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'message' => 'Error al guardar el registro',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -61,7 +59,6 @@ class RegistroController extends Controller
                 ->orderBy('fecha', 'desc')
                 ->get();
 
-            // Decodificar valores JSON
             $registros = $registros->map(function ($registro) {
                 $registro->valores = json_decode($registro->valores, true);
                 return $registro;
@@ -71,9 +68,10 @@ class RegistroController extends Controller
                 'registros' => $registros,
             ]);
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'message' => 'Error al obtener registros',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }

@@ -1,6 +1,9 @@
 # Frontend
 Docare-frontend/node_modules/
 Docare-frontend/npm-debug.log*
+Docare-frontend/.env
+Docare-frontend/.env.local
+Docare-frontend/.env.*.local
 Docare-frontend/*.jks
 Docare-frontend/*.p8
 Docare-frontend/*.p12
@@ -9,18 +12,14 @@ Docare-frontend/*.mobileprovision
 Docare-frontend/*.orig.*
 Docare-frontend/web-build/
 Docare-frontend/.expo/
+Docare-frontend/dist/
 
 # Backend
-Doccare-backend/vendor/
-Doccare-backend/.env
-Doccare-backend/.env.local
-Doccare-backend/.env.*.local
-Doccare-backend/storage/logs/
-Doccare-backend/storage/framework/cache/
-Doccare-backend/storage/framework/sessions/
-Doccare-backend/storage/framework/views/
-Doccare-backend/bootstrap/cache/
-Doccare-backend/node_modules/
+Docare-backend/vendor/
+Docare-backend/.env
+Docare-backend/.env.local
+Docare-backend/.env.*.local
+Docare-backend/storage/logs/
 
 # IDEs
 .vscode/

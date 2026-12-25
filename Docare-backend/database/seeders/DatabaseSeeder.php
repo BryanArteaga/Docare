@@ -23,7 +23,10 @@ class DatabaseSeeder extends Seeder
             'email' => 'test@example.com',
         ]);
 
-        // Cargar seeders de enfermedades
-        $this->call(DiseaseSeeder::class);
+        // Cargar catálogo inicial de enfermedades y consejos
+        $this->call([
+            DiseaseSeeder::class,
+            ConsejoSeeder::class,
+        ]);
     }
 }

@@ -50,11 +50,6 @@ export default function PantallaLogin({ navigation }) {
       // Inicializar tema al login
       await themesService.initializeDefaultTheme();
 
-      console.log('=== INICIO DE SESIÓN EXITOSO ===');
-      console.log(`Token generado: ${respuesta.token}`);
-      console.log(`Usuario: ${respuesta.user?.nombre} ${respuesta.user?.apellido}`);
-      console.log('================================');
-
       // Navegar a pantalla principal después del login
       navigation.replace('Main', { screen: 'Inicio' });
       
